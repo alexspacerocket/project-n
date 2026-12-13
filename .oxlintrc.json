@@ -1,8 +1,32 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn"],
   "rules": {
     "typescript/no-explicit-any": "off",
-    "typescript/no-floating-promises": "error"
+    "typescript/no-floating-promises": "error",
+    "typescript/return-await": "error",
+    "typescript/only-throw-error": "error",
+    "no-unused-expressions": "error",
+    "no-var": "error",
+    "no-eval": "error",
+    "no-fallthrough": "error",
+    "no-new-func": "error",
+    "no-new-wrappers": "error",
+    "no-self-assign": ["error", { "props": true }],
+    "no-self-compare": "error",
+    "no-sequences": "error",
+    "no-useless-catch": "error",
+    "no-useless-concat": "error",
+    "no-useless-escape": "error",
+    "no-useless-return": "error",
+    "no-void": "error",
+    "yoda": "error",
+    "unicorn/no-new-buffer": "error",
+    "for-direction": "error",
+    "no-console": "error",
+    "no-empty": "error",
+    "no-extra-boolean-cast": "error",
+    "no-unreachable": "error"
   },
   "env": {
     "node": true
