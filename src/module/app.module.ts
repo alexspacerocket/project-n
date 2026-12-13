@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { createObserveModule } from '@nestjs/observe';
-import { UserModule } from './user/user.module.js';
 import { ConfigModule } from '@nestjs/config';
+import { createObserveModule } from '@nestjs/observe';
+import { DatabaseModule } from './database/database.module.js';
+import { UserModule } from './user/user.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -15,8 +16,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'project-n',
     }),
+    ConfigModule.forRoot({ isGlobal: true }),
+    DatabaseModule,
     UserModule,
-    ConfigModule.forRoot(),
   ],
 })
 export class AppModule {}
