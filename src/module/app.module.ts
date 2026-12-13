@@ -16,7 +16,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'project-n',
     }),
+    // Loads .env variables and makes ConfigService globally available across modules
     ConfigModule.forRoot({ isGlobal: true }),
+    // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
     DatabaseModule,
     UserModule,
   ],

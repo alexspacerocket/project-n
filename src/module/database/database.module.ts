@@ -6,6 +6,7 @@ import { databaseOptions } from './database.config.js';
 @Module({
   imports: [
     ConfigModule,
+    // forRootAsync waits for ConfigModule to load .env and injects ConfigService into the options factory
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

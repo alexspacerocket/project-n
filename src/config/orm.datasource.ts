@@ -3,6 +3,8 @@ import { DataSource } from 'typeorm';
 import migrations from '../module/database/migrations/index.js';
 import { UserEntity } from '../module/user/entities/user.entity.js';
 
+// Standalone DataSource for the TypeORM CLI: migration commands run outside NestJS
+// before ConfigService exists, so .env is loaded directly via dotenv.
 dotenv.config({ path: '.env' });
 
 export default new DataSource({
