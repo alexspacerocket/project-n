@@ -1,8 +1,10 @@
 import * as crypto from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import * as argon from 'argon2';
 import { CreateUserDto } from './dto/create-user.dto.js';
+import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
+import { UserDto } from './dto/user.dto.js';
 import { UserRepository } from './user.repository.js';
 
 @Injectable()
@@ -10,6 +12,15 @@ export class UserService {
   constructor(private readonly userRepository: UserRepository) {}
 
   async create(user: CreateUserDto): Promise<void> {
+    const userExist = await this.userRepository.checkExistUser({
+      phone: user.phone,
+      login: user.login,
+    });
+
+    if (userExist) {
+      throw new ConflictException('User already exist');
+    }
+
     const salt = crypto.randomBytes(32);
     const hash = await argon.hash(user.password, { salt });
 
@@ -20,19 +31,24 @@ export class UserService {
     });
   }
 
-  findAll() {
-    return `This action returns all user`;
+  async findAll(getUserFilterDto: GetUserFilterDto): Promise<{
+    items: UserDto[];
+    total: number;
+  }> {
+    const { items: users, total } = await this.userRepository.findAndCount(getUserFilterDto);
+    const dtos = users.map((user) => new UserDto(user));
+    return { items: dtos, total };
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  findOne(id: string) {
+    return this.userRepository.findById(id);
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  update(id: string, updateUserDto: UpdateUserDto) {
+    return this.userRepository.updateUser({ userId: id, ...updateUserDto });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
+  remove(id: string) {
+    return this.userRepository.deleteUser(id);
   }
 }
