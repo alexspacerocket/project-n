@@ -1,11 +1,23 @@
+import * as crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import * as argon from 'argon2';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
+import { UserRepository } from './user.repository.js';
 
 @Injectable()
 export class UserService {
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
+  constructor(private readonly userRepository: UserRepository) {}
+
+  async create(user: CreateUserDto): Promise<void> {
+    const salt = crypto.randomBytes(32);
+    const hash = await argon.hash(user.password, { salt });
+
+    await this.userRepository.createUser({
+      passwordHash: hash,
+      passwordSalt: salt.toString('hex'),
+      ...user,
+    });
   }
 
   findAll() {
