@@ -21,8 +21,8 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "typeorm": "typeorm",
-    "migration:create": "typeorm migration:create",
-    "migration:generate": "pnpm run build && typeorm migration:generate -d dist/config/orm.datasource.js",
+    "migration:create": "sh -c 'name=\"$1\"; [ -n \"$name\" ] || { echo \"Usage: pnpm run migration:create <Name>\"; exit 1; }; shift; pnpm exec typeorm migration:create \"src/module/database/migrations/$name\" \"$@\"' --",
+    "migration:generate": "sh -c 'name=\"$1\"; [ -n \"$name\" ] || { echo \"Usage: pnpm run migration:generate <Name>\"; exit 1; }; shift; pnpm run build && pnpm exec typeorm migration:generate -d dist/config/orm.datasource.js \"src/module/database/migrations/$name\" \"$@\"' --",
     "migration:run": "pnpm run build && typeorm migration:run -d dist/config/orm.datasource.js",
     "migration:revert": "pnpm run build && typeorm migration:revert -d dist/config/orm.datasource.js"
   },

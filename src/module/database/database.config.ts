@@ -1,6 +1,5 @@
 import { ConfigService } from '@nestjs/config';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
-import migrations from './migrations/index.js';
 
 // Builds TypeORM PostgreSQL connection options from ConfigService for the runtime app.
 export const databaseOptions = (config: ConfigService): TypeOrmModuleOptions => ({
@@ -15,7 +14,7 @@ export const databaseOptions = (config: ConfigService): TypeOrmModuleOptions => 
   synchronize: false,
   migrationsRun: config.get<string>('DB_MIGRATIONS_RUN') === 'true',
   migrationsTableName: config.get<string>('DB_MIGRATIONS_TABLE_NAME'),
-  migrations,
+  migrations: [config.get<string>('DB_MIGRATIONS') ?? 'dist/module/database/migrations/*.js'],
   // Automatically load entities registered via TypeOrmModule.forFeature()
   autoLoadEntities: true,
 });

@@ -1,6 +1,5 @@
 import dotenv from 'dotenv';
 import { DataSource } from 'typeorm';
-import migrations from '../module/database/migrations/index.js';
 import { UserEntity } from '../module/user/entities/user.entity.js';
 
 // Standalone DataSource for the TypeORM CLI: migration commands run outside NestJS
@@ -16,7 +15,7 @@ export default new DataSource({
   database: process.env.DB_DATABASE,
   synchronize: false,
   entities: [UserEntity],
-  migrations,
+  migrations: [process.env.DB_MIGRATIONS ?? 'dist/module/database/migrations/*.js'],
   migrationsRun: process.env.DB_MIGRATIONS_RUN === 'true',
   migrationsTableName: process.env.DB_MIGRATIONS_TABLE_NAME,
 });
