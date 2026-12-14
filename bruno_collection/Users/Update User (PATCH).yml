@@ -1,0 +1,28 @@
+info:
+  name: Update User (PATCH)
+  type: http
+  seq: 4
+
+http:
+  method: PATCH
+  url: '{{baseUrl}}/user/{{userId}}'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "firstName": "Иван",
+        "lastName": "Петров"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Partially update user fields by UUID

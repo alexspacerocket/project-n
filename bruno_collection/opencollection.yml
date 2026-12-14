@@ -1,0 +1,21 @@
+opencollection: 1.0.0
+
+info:
+  name: Account Microservice API
+
+request:
+  variables:
+    - name: baseUrl
+      value: http://localhost:9000/api/account
+    - name: userId
+      value: 00000000-0000-0000-0000-000000000000
+
+docs:
+  content: REST API collection for Account Microservice (Users CRUD)
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

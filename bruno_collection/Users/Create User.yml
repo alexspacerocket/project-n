@@ -1,0 +1,31 @@
+info:
+  name: Create User
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: '{{baseUrl}}/user'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "login": "petr_sidorov",
+        "password": "secretPassword123",
+        "phone": "9001001234",
+        "firstName": "Петр",
+        "lastName": "Сидоров"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Create a new user (returns 409 Conflict if login or phone already exists)
