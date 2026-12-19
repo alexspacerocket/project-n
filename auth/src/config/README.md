@@ -14,3 +14,6 @@
 | `JWT_ACCESS_EXP` | Время жизни access-токена | `1h` |
 | `JWT_REFRESH_SECRET` | Секрет для подписи refresh-токена | `refreshSecret` |
 | `JWT_REFRESH_EXP` | Время жизни refresh-токена | `24h` |
+| `REDIS_HOST` | Хост Redis | `localhost` |
+| `REDIS_PORT` | Порт Redis | `6379` |
+| `REDIS_PASSWORD` | Пароль для подключения к Redis | `password` |

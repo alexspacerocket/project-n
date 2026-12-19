@@ -37,4 +37,13 @@ export class ApplicationConfig {
 
   @IsString({ always: true })
   JWT_REFRESH_EXP: string;
+
+  @IsString({ always: true })
+  REDIS_HOST: string;
+
+  @IsString({ always: true })
+  REDIS_PORT: string;
+
+  @IsString({ always: true })
+  REDIS_PASSWORD: string;
 }
