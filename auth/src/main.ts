@@ -1,0 +1,37 @@
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule, ObserveInstrument } from './module/app.module.js';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    instrument: ObserveInstrument,
+  });
+  // Gracefully close active connections on process shutdown (SIGTERM/SIGINT)
+  app.enableShutdownHooks();
+
+  // Retrieve ConfigService from the DI container to read .env settings
+  const config = app.get(ConfigService);
+  const prefix = config.getOrThrow<string>('HTTP_PREFIX');
+  const host = config.getOrThrow<string>('HTTP_HOST');
+  const port = config.getOrThrow<string>('HTTP_PORT');
+  const serviceName = config.getOrThrow<string>('SERVICE_NAME');
+
+  // Global URL prefix for all microservice controllers (e.g., /api/auth)
+  app.setGlobalPrefix(prefix);
+
+  // Define OpenAPI specification metadata for Swagger UI
+  const configSwagger = new DocumentBuilder()
+    .setTitle(`${serviceName} microservice`)
+    .setDescription('API Documentation')
+    .addServer(`http://${host}:${port}${prefix}`)
+    .build();
+
+  // Scan Nest controllers/decorators to build the OpenAPI schema,
+  // then serve Swagger UI at ${prefix}/docs (and JSON at ${prefix}/docs-json)
+  const document = SwaggerModule.createDocument(app, configSwagger);
+  SwaggerModule.setup(`${prefix}/docs`, app, document);
+
+  await app.listen(port);
+}
+await bootstrap();
