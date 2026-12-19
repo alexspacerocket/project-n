@@ -22,4 +22,19 @@ export class ApplicationConfig {
 
   @IsString({ always: true })
   ACCOUNT_URL: string;
+
+  @IsString({ always: true })
+  JWT_ALG: string;
+
+  @IsString({ always: true })
+  JWT_ACCESS_SECRET: string;
+
+  @IsString({ always: true })
+  JWT_ACCESS_EXP: string;
+
+  @IsString({ always: true })
+  JWT_REFRESH_SECRET: string;
+
+  @IsString({ always: true })
+  JWT_REFRESH_EXP: string;
 }
