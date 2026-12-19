@@ -9,6 +9,10 @@ request:
       value: http://localhost:9000/api/account
     - name: userId
       value: 00000000-0000-0000-0000-000000000000
+    - name: authBaseUrl
+      value: http://localhost:9001/api/auth
+    - name: refreshToken
+      value: ''
 
 docs:
   content: REST API collection for Account Microservice (Users CRUD)
