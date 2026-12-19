@@ -1,15 +1,15 @@
 import * as crypto from 'node:crypto';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as argon from 'argon2';
-import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
 import type { UserEntity } from './entities/user.entity.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
 
 describe('UserService', () => {
   let service: UserService;
-  let redis: { del: ReturnType<typeof vi.fn> };
+  let cacheManager: { del: ReturnType<typeof vi.fn> };
   let userRepository: {
     findByLogin: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
@@ -17,8 +17,8 @@ describe('UserService', () => {
   };
 
   beforeEach(async () => {
-    redis = {
-      del: vi.fn().mockResolvedValue(1),
+    cacheManager = {
+      del: vi.fn().mockResolvedValue(true),
     };
     userRepository = {
       findByLogin: vi.fn(),
@@ -30,8 +30,8 @@ describe('UserService', () => {
       providers: [
         UserService,
         {
-          provide: REDIS_TOKEN,
-          useValue: redis,
+          provide: CACHE_MANAGER,
+          useValue: cacheManager,
         },
         {
           provide: UserRepository,
@@ -116,9 +116,9 @@ describe('UserService', () => {
     await service.remove(user.userId);
 
     expect(userRepository.findById).toHaveBeenCalledWith(user.userId);
-    expect(redis.del).toHaveBeenCalledWith(user.login);
+    expect(cacheManager.del).toHaveBeenCalledWith(user.login);
     expect(userRepository.deleteUser).toHaveBeenCalledWith(user.userId);
-    expect(redis.del.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(cacheManager.del.mock.invocationCallOrder[0]).toBeLessThan(
       userRepository.deleteUser.mock.invocationCallOrder[0],
     );
   });
@@ -130,7 +130,7 @@ describe('UserService', () => {
       new NotFoundException('User not found'),
     );
 
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(cacheManager.del).not.toHaveBeenCalled();
     expect(userRepository.deleteUser).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,8 @@
+import { createKeyv } from '@keyv/redis';
+import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
-import { RedisModule } from '../config/redis/redis.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { UserModule } from './user/user.module.js';
 
@@ -21,7 +22,20 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({ isGlobal: true }),
     // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
     DatabaseModule,
-    RedisModule,
+    CacheModule.registerAsync({
+      isGlobal: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const host = config.getOrThrow<string>('REDIS_HOST');
+        const port = config.getOrThrow<string>('REDIS_PORT');
+        const password = config.getOrThrow<string>('REDIS_PASSWORD');
+        const redisUrl = `redis://:${encodeURIComponent(password)}@${host}:${port}`;
+
+        return {
+          stores: [createKeyv(redisUrl)],
+        };
+      },
+    }),
     UserModule,
   ],
 })

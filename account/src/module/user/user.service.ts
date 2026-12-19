@@ -1,8 +1,8 @@
 import * as crypto from 'node:crypto';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as argon from 'argon2';
-import { Redis } from 'ioredis';
-import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
+import type { Cache } from 'cache-manager';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { SignInDto } from './dto/sign-in.dto.js';
@@ -13,7 +13,7 @@ import { UserRepository } from './user.repository.js';
 @Injectable()
 export class UserService {
   constructor(
-    @Inject(REDIS_TOKEN) private readonly redis: Redis,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly userRepository: UserRepository,
   ) {}
 
@@ -69,7 +69,7 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
-    await this.redis.del(user.login);
+    await this.cacheManager.del(user.login);
     await this.userRepository.deleteUser(id);
   }
 }

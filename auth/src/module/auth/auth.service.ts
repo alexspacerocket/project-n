@@ -1,3 +1,4 @@
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   Inject,
   Injectable,
@@ -6,8 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
-import { Redis } from 'ioredis';
-import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
+import type { Cache } from 'cache-manager';
 import { InternalAccountService } from '../../internal/account/account.service.js';
 import type { JwtDto, RefreshJwtDto } from './dto/jwt.dto.js';
 import type { SignInDto } from './dto/sign-in.dto.js';
@@ -20,7 +20,7 @@ type JwtPayload = {
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject(REDIS_TOKEN) private readonly redis: Redis,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly accountServiceInternal: InternalAccountService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
@@ -34,7 +34,7 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    let userId = await this.redis.get(params.login);
+    let userId = await this.cacheManager.get<string>(params.login);
 
     if (!userId) {
       const { items: users } =
@@ -47,7 +47,7 @@ export class AuthService {
       }
 
       userId = users[0].userId;
-      await this.redis.set(params.login, userId);
+      await this.cacheManager.set(params.login, userId);
     }
 
     return this.generateTokens({

@@ -1,8 +1,8 @@
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
 import { InternalAccountService } from '../../internal/account/account.service.js';
 import type { Account } from '../../internal/account/account.types.js';
 import { AuthService } from './auth.service.js';
@@ -28,7 +28,7 @@ describe('AuthService', () => {
 
   let service: AuthService;
   let jwtService: JwtService;
-  let redis: {
+  let cacheManager: {
     get: ReturnType<typeof vi.fn>;
     set: ReturnType<typeof vi.fn>;
   };
@@ -38,9 +38,9 @@ describe('AuthService', () => {
   };
 
   beforeEach(async () => {
-    redis = {
+    cacheManager = {
       get: vi.fn(),
-      set: vi.fn().mockResolvedValue('OK'),
+      set: vi.fn().mockResolvedValue(undefined),
     };
     accountServiceInternal = {
       verification: vi.fn(),
@@ -52,8 +52,8 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         {
-          provide: REDIS_TOKEN,
-          useValue: redis,
+          provide: CACHE_MANAGER,
+          useValue: cacheManager,
         },
         {
           provide: InternalAccountService,
@@ -80,7 +80,7 @@ describe('AuthService', () => {
 
   it('login fetches userId from Account and caches login -> userId on cache miss', async () => {
     accountServiceInternal.verification.mockResolvedValue(true);
-    redis.get.mockResolvedValue(null);
+    cacheManager.get.mockResolvedValue(undefined);
     accountServiceInternal.GetUsersByFilter.mockResolvedValue({
       items: [mockUser],
       total: 1,
@@ -100,11 +100,14 @@ describe('AuthService', () => {
       { secret: testConfig.JWT_REFRESH_SECRET, algorithms: ['HS256'] },
     );
 
-    expect(redis.get).toHaveBeenCalledWith(mockUser.login);
+    expect(cacheManager.get).toHaveBeenCalledWith(mockUser.login);
     expect(accountServiceInternal.GetUsersByFilter).toHaveBeenCalledWith({
       login: mockUser.login,
     });
-    expect(redis.set).toHaveBeenCalledWith(mockUser.login, mockUser.userId);
+    expect(cacheManager.set).toHaveBeenCalledWith(
+      mockUser.login,
+      mockUser.userId,
+    );
     expect(accessPayload.userId).toBe(mockUser.userId);
     expect(accessPayload.login).toBe(mockUser.login);
     expect(refreshPayload.userId).toBe(mockUser.userId);
@@ -113,7 +116,7 @@ describe('AuthService', () => {
 
   it('login uses cached userId from Redis without calling Account on cache hit', async () => {
     accountServiceInternal.verification.mockResolvedValue(true);
-    redis.get.mockResolvedValue(mockUser.userId);
+    cacheManager.get.mockResolvedValue(mockUser.userId);
 
     const result = await service.login({
       login: mockUser.login,
@@ -129,9 +132,9 @@ describe('AuthService', () => {
       { secret: testConfig.JWT_REFRESH_SECRET, algorithms: ['HS256'] },
     );
 
-    expect(redis.get).toHaveBeenCalledWith(mockUser.login);
+    expect(cacheManager.get).toHaveBeenCalledWith(mockUser.login);
     expect(accountServiceInternal.GetUsersByFilter).not.toHaveBeenCalled();
-    expect(redis.set).not.toHaveBeenCalled();
+    expect(cacheManager.set).not.toHaveBeenCalled();
     expect(accessPayload.userId).toBe(mockUser.userId);
     expect(accessPayload.login).toBe(mockUser.login);
     expect(refreshPayload.userId).toBe(mockUser.userId);
@@ -148,9 +151,9 @@ describe('AuthService', () => {
       }),
     ).rejects.toThrow(UnauthorizedException);
 
-    expect(redis.get).not.toHaveBeenCalled();
+    expect(cacheManager.get).not.toHaveBeenCalled();
     expect(accountServiceInternal.GetUsersByFilter).not.toHaveBeenCalled();
-    expect(redis.set).not.toHaveBeenCalled();
+    expect(cacheManager.set).not.toHaveBeenCalled();
   });
 
   it('refreshToken verifies token, checks user existence, and returns a new token pair', async () => {
