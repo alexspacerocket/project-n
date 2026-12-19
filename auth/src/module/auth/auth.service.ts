@@ -1,10 +1,13 @@
 import {
+  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
+import { Redis } from 'ioredis';
+import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
 import { InternalAccountService } from '../../internal/account/account.service.js';
 import type { JwtDto, RefreshJwtDto } from './dto/jwt.dto.js';
 import type { SignInDto } from './dto/sign-in.dto.js';
@@ -17,6 +20,7 @@ type JwtPayload = {
 @Injectable()
 export class AuthService {
   constructor(
+    @Inject(REDIS_TOKEN) private readonly redis: Redis,
     private readonly accountServiceInternal: InternalAccountService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
@@ -30,17 +34,25 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    const { items: users } = await this.accountServiceInternal.GetUsersByFilter({
-      login: params.login,
-    });
+    let userId = await this.redis.get(params.login);
 
-    if (!users.length) {
-      throw new NotFoundException('User not found');
+    if (!userId) {
+      const { items: users } =
+        await this.accountServiceInternal.GetUsersByFilter({
+          login: params.login,
+        });
+
+      if (!users.length) {
+        throw new NotFoundException('User not found');
+      }
+
+      userId = users[0].userId;
+      await this.redis.set(params.login, userId);
     }
 
     return this.generateTokens({
       login: params.login,
-      userId: users[0].userId,
+      userId,
     });
   }
 

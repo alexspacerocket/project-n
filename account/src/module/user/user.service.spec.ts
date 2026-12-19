@@ -2,22 +2,37 @@ import * as crypto from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as argon from 'argon2';
+import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
 import type { UserEntity } from './entities/user.entity.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
 
-describe('UserService.verification', () => {
+describe('UserService', () => {
   let service: UserService;
-  let userRepository: { findByLogin: ReturnType<typeof vi.fn> };
+  let redis: { del: ReturnType<typeof vi.fn> };
+  let userRepository: {
+    findByLogin: ReturnType<typeof vi.fn>;
+    findById: ReturnType<typeof vi.fn>;
+    deleteUser: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
+    redis = {
+      del: vi.fn().mockResolvedValue(1),
+    };
     userRepository = {
       findByLogin: vi.fn(),
+      findById: vi.fn(),
+      deleteUser: vi.fn().mockResolvedValue(undefined),
     };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         UserService,
+        {
+          provide: REDIS_TOKEN,
+          useValue: redis,
+        },
         {
           provide: UserRepository,
           useValue: userRepository,
@@ -84,5 +99,38 @@ describe('UserService.verification', () => {
         password: 'secretPassword123',
       }),
     ).rejects.toThrow(new NotFoundException('User not found'));
+  });
+
+  it('remove deletes login from Redis before deleting user from database', async () => {
+    const user: UserEntity = {
+      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+      phone: '9001001234',
+      login: 'petr_sidorov',
+      firstName: 'Петр',
+      lastName: 'Сидоров',
+      passwordHash: 'hash',
+      passwordSalt: 'salt',
+    };
+    userRepository.findById.mockResolvedValue(user);
+
+    await service.remove(user.userId);
+
+    expect(userRepository.findById).toHaveBeenCalledWith(user.userId);
+    expect(redis.del).toHaveBeenCalledWith(user.login);
+    expect(userRepository.deleteUser).toHaveBeenCalledWith(user.userId);
+    expect(redis.del.mock.invocationCallOrder[0]).toBeLessThan(
+      userRepository.deleteUser.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('remove throws NotFoundException without touching Redis or database when user is missing', async () => {
+    userRepository.findById.mockResolvedValue(null);
+
+    await expect(service.remove('missing-id')).rejects.toThrow(
+      new NotFoundException('User not found'),
+    );
+
+    expect(redis.del).not.toHaveBeenCalled();
+    expect(userRepository.deleteUser).not.toHaveBeenCalled();
   });
 });

@@ -19,4 +19,13 @@ export class ApplicationConfig {
 
   @IsString({ always: true })
   HTTP_VERSION: string;
+
+  @IsString({ always: true })
+  REDIS_HOST: string;
+
+  @IsString({ always: true })
+  REDIS_PORT: string;
+
+  @IsString({ always: true })
+  REDIS_PASSWORD: string;
 }

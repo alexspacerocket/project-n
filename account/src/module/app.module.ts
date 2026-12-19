@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
+import { RedisModule } from '../config/redis/redis.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { UserModule } from './user/user.module.js';
 
@@ -20,6 +21,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({ isGlobal: true }),
     // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
     DatabaseModule,
+    RedisModule,
     UserModule,
   ],
 })

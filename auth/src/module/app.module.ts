@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
+import { RedisModule } from '../config/redis/redis.module.js';
 import { InternalAccountModule } from '../internal/account/account.module.js';
 import { AuthModule } from './auth/auth.module.js';
 
@@ -18,8 +19,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     // Loads .env variables and makes ConfigService globally available across modules
     ConfigModule.forRoot({ isGlobal: true }),
+    RedisModule,
     InternalAccountModule,
     AuthModule,
   ],
 })
-export class AppModule {}
+export class AppModule { }
