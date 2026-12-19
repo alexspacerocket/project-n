@@ -25,6 +25,11 @@ http:
       type: query
       description: Filter users by phone array
       disabled: true
+    - name: login
+      value: petr_sidorov
+      type: query
+      description: Filter users by login
+      disabled: true
   auth: inherit
 
 settings:

@@ -59,6 +59,10 @@ export class UserRepository {
       query.andWhere(`${alias}.phone in (:...phones)`, { phones: params.phones });
     }
 
+    if (params.login) {
+      query.andWhere(`${alias}.login = :login`, { login: params.login });
+    }
+
     // Paginate
     if (params.take) {
       query.take(params.take);

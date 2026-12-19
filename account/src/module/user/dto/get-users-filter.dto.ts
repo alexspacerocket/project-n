@@ -24,6 +24,16 @@ export default class GetUserFilterDto {
 
   @ApiProperty({
     description: '',
+    type: String,
+    required: false,
+    example: 'login',
+  })
+  @IsOptional()
+  @IsString()
+  readonly login?: string;
+
+  @ApiProperty({
+    description: '',
     type: Number,
     required: false,
     example: 20,

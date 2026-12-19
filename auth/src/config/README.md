@@ -8,3 +8,4 @@
 | `HTTP_HOST` | Хост, на котором поднято приложение | `localhost` |
 | `HTTP_PREFIX` | Префикс HTTP для приложения | `/api/auth` |
 | `HTTP_VERSION` | Версия HTTP приложения | `1` |
+| `ACCOUNT_URL` | Базовый URL сервиса Account | `http://localhost:9000/api/account` |

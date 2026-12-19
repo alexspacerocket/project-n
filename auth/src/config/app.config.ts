@@ -19,4 +19,7 @@ export class ApplicationConfig {
 
   @IsString({ always: true })
   HTTP_VERSION: string;
+
+  @IsString({ always: true })
+  ACCOUNT_URL: string;
 }
