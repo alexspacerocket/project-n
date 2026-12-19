@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
+import { SignInDto } from './dto/sign-in.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import type { UserDto } from './dto/user.dto.js';
 import { UserService } from './user.service.js';
@@ -17,6 +18,11 @@ export class UserController {
   @Get()
   findAll(@Query() getUserFilterDto: GetUserFilterDto): Promise<{ items: UserDto[]; total: number }> {
     return this.userService.findAll(getUserFilterDto);
+  }
+
+  @Get('/verification')
+  verification(@Query() dto: SignInDto): Promise<boolean> {
+    return this.userService.verification(dto);
   }
 
   @Get(':id')

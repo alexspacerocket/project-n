@@ -20,6 +20,10 @@ export class UserRepository {
     return this.userRepository.findOneBy({ userId });
   }
 
+  async findByLogin(login: string): Promise<UserEntity | null> {
+    return this.userRepository.findOneBy({ login });
+  }
+
   async findAndCount(params: SearchUserParams): Promise<{ items: UserEntity[]; total: number }> {
     const [items, total] = await this.qb(params).getManyAndCount();
     return { items, total };

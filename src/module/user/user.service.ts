@@ -1,8 +1,9 @@
 import * as crypto from 'node:crypto';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as argon from 'argon2';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
+import { SignInDto } from './dto/sign-in.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserDto } from './dto/user.dto.js';
 import { UserRepository } from './user.repository.js';
@@ -29,6 +30,15 @@ export class UserService {
       passwordSalt: salt.toString('hex'),
       ...user,
     });
+  }
+
+  async verification({ login, password }: SignInDto): Promise<boolean> {
+    const user = await this.userRepository.findByLogin(login);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return argon.verify(user.passwordHash, password);
   }
 
   async findAll(getUserFilterDto: GetUserFilterDto): Promise<{
