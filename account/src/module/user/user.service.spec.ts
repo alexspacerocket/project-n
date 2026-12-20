@@ -55,6 +55,8 @@ describe('UserService', () => {
       lastName: 'Сидоров',
       passwordHash,
       passwordSalt: salt.toString('hex'),
+      balance: '0',
+      isDeleted: false,
     };
     userRepository.findByLogin.mockResolvedValue(user);
 
@@ -78,6 +80,8 @@ describe('UserService', () => {
       lastName: 'Сидоров',
       passwordHash,
       passwordSalt: salt.toString('hex'),
+      balance: '0',
+      isDeleted: false,
     };
     userRepository.findByLogin.mockResolvedValue(user);
 
@@ -110,6 +114,8 @@ describe('UserService', () => {
       lastName: 'Сидоров',
       passwordHash: 'hash',
       passwordSalt: 'salt',
+      balance: '0',
+      isDeleted: false,
     };
     userRepository.findById.mockResolvedValue(user);
 
