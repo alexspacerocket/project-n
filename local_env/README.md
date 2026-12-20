@@ -11,9 +11,9 @@
 | Redis Commander | `book-redis-commander` (Docker) | `http://localhost:29094` | Веб-интерфейс для просмотра Valkey |
 | Kafka | `book-kafka` (Docker, KRaft) | `localhost:29092` | Брокер сообщений для паттерна Saga |
 | Kafka UI | `book-kafka-ui` (Docker) | `http://localhost:29093` | Веб-интерфейс для просмотра топиков и сообщений Kafka |
-| `account` | Node.js / NestJS | `http://localhost:9000/api/account` | Swagger UI: `http://localhost:9000/api/account/docs` |
-| `auth` | Node.js / NestJS | `http://localhost:9001/api/auth` | Swagger UI: `http://localhost:9001/api/auth/docs` |
-| `transaction` | Node.js / NestJS | `http://localhost:9002/api/transaction` | Swagger UI: `http://localhost:9002/api/transaction/docs` |
+| `account` | Node.js / NestJS (`NodeAdapter`) | `http://localhost:9000/api/account` | Swagger UI: `/api/account/docs`, пробы: `/health`, `/ready` |
+| `auth` | Node.js / NestJS (`NodeAdapter`) | `http://localhost:9001/api/auth` | Swagger UI: `/api/auth/docs`, пробы: `/health`, `/ready` |
+| `transaction` | Node.js / NestJS (`NodeAdapter`) | `http://localhost:9002/api/transaction` | Swagger UI: `/api/transaction/docs`, пробы: `/health`, `/ready` |
 
 ## Первоначальная настройка
 
@@ -119,6 +119,16 @@ pnpm --dir account run db:studio
 ```
 
 > Схема описывается в `src/module/database/schema.ts`, а миграции генерируются как чистые SQL-файлы в `drizzle/<timestamp>_<name>/migration.sql` (без `nest build` и без автоматического запуска при старте приложения).
+
+## Пробы здоровья, rate limiting, resilience и логи
+
+- **HTTP-адаптер:** все 3 сервиса работают на `NodeAdapter` (`@nestjs/platform-node`) с `trustProxy: 'loopback'`, `keepAliveTimeout = 65_000`, `headersTimeout = 66_000` и привязкой к `0.0.0.0`.
+- **Health/Readiness (`@nestjs/terminus`):** вынесены из глобального префикса `/api/*`, помечены `@Public()` и `@SkipThrottle()`, исключены из трассировки Observe:
+  - `GET /health` — liveness (без проверок зависимостей, всегда `200 {"status":"ok"}`);
+  - `GET /ready` — readiness (`account`: PostgreSQL + Valkey, `auth`: Valkey, `transaction`: PostgreSQL). При `SIGTERM` возвращает `503` в течение `gracefulShutdownTimeoutMs` (1 с), затем процесс завершается.
+- **Rate limiting (`@nestjs/throttler`):** общий лимит задаётся через `THROTTLE_TTL_MS` (по умолчанию `60000`) и `THROTTLE_LIMIT` (по умолчанию `100`). Трекер учитывает авторизованного пользователя (`user:<id>` / `internal:<service>`) или IP. Для `POST /api/auth/login` установлен усиленный лимит — `10` запросов в минуту.
+- **Resilience (`@nestjs/resilience`):** вызовы `auth` → `account` обёрнуты в политику `account` (`timeout: '3s'`, `retry: 2` с backoff только для сетевых/5xx/429 ошибок, `circuitBreaker`: 50% при минимуме 5 вызовов, `openDuration: '15s'`).
+- **Логи:** `ConsoleLogger` в однострочном JSON-формате с маскированием чувствительных полей (`password`, `passwordHash`, `passwordSalt`, `authorization`, `x-internal-api-key`, `refreshToken`, `accessToken`).
 
 ## Проверка и тестирование
 

@@ -16,6 +16,8 @@ export const authEnvSchema = z.object({
   REDIS_HOST: z.string().min(1),
   REDIS_PORT: z.coerce.number().int().positive(),
   REDIS_PASSWORD: z.string().min(1),
+  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 });
 
 export type AuthEnv = z.infer<typeof authEnvSchema>;

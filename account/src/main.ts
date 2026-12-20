@@ -2,14 +2,25 @@ import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { MicroserviceOptions } from '@nestjs/microservices';
+import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { kafkaOptionsFactory } from '@project-n/shared';
+import {
+  configureHttpServerTimeouts,
+  createAppLogger,
+  kafkaOptionsFactory,
+} from '@project-n/shared';
 import { AppModule, ObserveInstrument } from './module/app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
+  // With an explicit adapter, NestFactory options MUST be the third argument
+  const app = await NestFactory.create<NestNodeApplication>(
+    AppModule,
+    new NodeAdapter({ trustProxy: 'loopback' }),
+    {
+      instrument: ObserveInstrument,
+      logger: createAppLogger(),
+    },
+  );
   // Gracefully close active connections (DB, Observe) on process shutdown (SIGTERM/SIGINT)
   app.enableShutdownHooks();
 
@@ -21,7 +32,7 @@ async function bootstrap() {
   const serviceName = config.getOrThrow<string>('SERVICE_NAME');
 
   // Global URL prefix for all microservice controllers (e.g., /api/account)
-  app.setGlobalPrefix(prefix);
+  app.setGlobalPrefix(prefix, { exclude: ['health', 'ready'] });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   // Connect Kafka transport for listening to Saga events
@@ -40,7 +51,8 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, configSwagger);
   SwaggerModule.setup(`${prefix}/docs`, app, document);
 
+  configureHttpServerTimeouts(app.getHttpServer());
   await app.startAllMicroservices();
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 }
 await bootstrap();

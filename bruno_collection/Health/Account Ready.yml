@@ -1,0 +1,18 @@
+info:
+  name: Account Ready
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: '{{accountOrigin}}/ready'
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Readiness probe for account microservice (checks PostgreSQL and Valkey)

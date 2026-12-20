@@ -22,6 +22,8 @@ export const accountEnvSchema = z.object({
   KAFKA_CLIENT_BROKERS: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
   INTERNAL_API_KEY: z.string().min(32),
+  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 });
 
 export type AccountEnv = z.infer<typeof accountEnvSchema>;

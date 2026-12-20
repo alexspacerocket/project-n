@@ -8,6 +8,8 @@ import { createObserveModule } from '@nestjs/observe';
 import { KafkaModule } from '@project-n/shared';
 import { accountEnvSchema } from '../config/app.config.js';
 import { DatabaseModule } from './database/database.module.js';
+import { HealthModule } from './health/health.module.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { UserModule } from './user/user.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -21,6 +23,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'project-n',
+      http: {
+        ignore: ['/health', '/ready'],
+      },
     }),
     // Loads .env variables, validates them at startup, and exposes ConfigService globally
     ConfigModule.forRoot({ isGlobal: true, validationSchema: accountEnvSchema }),
@@ -36,6 +41,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       }),
     }),
     AuthorizationModule.forRoot(),
+    // RateLimitModule MUST be imported after AuthenticationModule/AuthorizationModule
+    RateLimitModule,
     DatabaseModule,
     KafkaModule,
     CacheModule.registerAsync({
@@ -52,6 +59,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         };
       },
     }),
+    HealthModule,
     UserModule,
   ],
 })

@@ -23,6 +23,12 @@ request:
       value: 00000000-0000-0000-0000-000000000000
     - name: recipientId
       value: 00000000-0000-0000-0000-000000000000
+    - name: accountOrigin
+      value: http://localhost:9000
+    - name: authOrigin
+      value: http://localhost:9001
+    - name: transactionOrigin
+      value: http://localhost:9002
 
 docs:
   content: REST API collection for Account, Auth, and Transaction microservices

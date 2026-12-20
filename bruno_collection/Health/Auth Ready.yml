@@ -1,0 +1,18 @@
+info:
+  name: Auth Ready
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: '{{authOrigin}}/ready'
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Readiness probe for auth microservice (checks Valkey)

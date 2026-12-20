@@ -1,0 +1,18 @@
+info:
+  name: Account Health
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: '{{accountOrigin}}/health'
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Liveness probe for account microservice (no dependency checks)

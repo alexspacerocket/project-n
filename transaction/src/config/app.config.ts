@@ -18,6 +18,8 @@ export const transactionEnvSchema = z.object({
   KAFKA_CONSUMER_GROUP_ID: z.string().min(1),
   KAFKA_CLIENT_BROKERS: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
+  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 });
 
 export type TransactionEnv = z.infer<typeof transactionEnvSchema>;

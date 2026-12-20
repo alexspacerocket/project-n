@@ -1,13 +1,21 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { configureHttpServerTimeouts, createAppLogger } from '@project-n/shared';
 import { AppModule, ObserveInstrument } from './module/app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
+  // With an explicit adapter, NestFactory options MUST be the third argument
+  const app = await NestFactory.create<NestNodeApplication>(
+    AppModule,
+    new NodeAdapter({ trustProxy: 'loopback' }),
+    {
+      instrument: ObserveInstrument,
+      logger: createAppLogger(),
+    },
+  );
   // Gracefully close active connections on process shutdown (SIGTERM/SIGINT)
   app.enableShutdownHooks();
 
@@ -19,7 +27,7 @@ async function bootstrap() {
   const serviceName = config.getOrThrow<string>('SERVICE_NAME');
 
   // Global URL prefix for all microservice controllers (e.g., /api/auth)
-  app.setGlobalPrefix(prefix);
+  app.setGlobalPrefix(prefix, { exclude: ['health', 'ready'] });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   // Define OpenAPI specification metadata for Swagger UI
@@ -34,6 +42,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, configSwagger);
   SwaggerModule.setup(`${prefix}/docs`, app, document);
 
-  await app.listen(port);
+  configureHttpServerTimeouts(app.getHttpServer());
+  await app.listen(port, '0.0.0.0');
 }
 await bootstrap();

@@ -6,4 +6,5 @@ export * from './kafka/kafka.constant.js';
 export * from './kafka/kafka.interface.js';
 export * from './kafka/kafka.module.js';
 export * from './kafka/kafka.service.js';
+export * from './production.js';
 export * from './query.js';
