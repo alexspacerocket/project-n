@@ -28,4 +28,13 @@ export class ApplicationConfig {
 
   @IsString({ always: true })
   REDIS_PASSWORD: string;
+
+  @IsString({ always: true })
+  KAFKA_CLIENT_ID: string;
+
+  @IsString({ always: true })
+  KAFKA_CONSUMER_GROUP_ID: string;
+
+  @IsString({ always: true })
+  KAFKA_CLIENT_BROKERS: string;
 }

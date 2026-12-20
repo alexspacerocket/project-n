@@ -22,3 +22,6 @@
 | `REDIS_HOST` | Хост Redis | `localhost` |
 | `REDIS_PORT` | Порт Redis | `6379` |
 | `REDIS_PASSWORD` | Пароль для подключения к Redis | `password` |
+| `KAFKA_CLIENT_ID` | Идентификатор клиента Kafka | `account` |
+| `KAFKA_CONSUMER_GROUP_ID` | Группа консьюмера Kafka | `account-consumer` |
+| `KAFKA_CLIENT_BROKERS` | Список брокеров Kafka (через запятую) | `localhost:29092` |

@@ -3,6 +3,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
+import { KafkaModule } from '../config/kafka/kafka.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { UserModule } from './user/user.module.js';
 
@@ -22,6 +23,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({ isGlobal: true }),
     // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
     DatabaseModule,
+    KafkaModule,
     CacheModule.registerAsync({
       isGlobal: true,
       inject: [ConfigService],

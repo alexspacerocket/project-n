@@ -3,14 +3,16 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as argon from 'argon2';
+import { KafkaService } from '../../config/kafka/kafka.service.js';
 import type { UserEntity } from './entities/user.entity.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
-import { TransactionType } from './user.types.js';
+import { BalanceChangedStatus, EventNameEnum, TransactionType } from './user.types.js';
 
 describe('UserService', () => {
   let service: UserService;
   let cacheManager: { del: ReturnType<typeof vi.fn> };
+  let kafkaService: { produce: ReturnType<typeof vi.fn> };
   let userRepository: {
     findByLogin: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
@@ -21,6 +23,9 @@ describe('UserService', () => {
   beforeEach(async () => {
     cacheManager = {
       del: vi.fn().mockResolvedValue(true),
+    };
+    kafkaService = {
+      produce: vi.fn().mockResolvedValue(undefined),
     };
     userRepository = {
       findByLogin: vi.fn(),
@@ -39,6 +44,10 @@ describe('UserService', () => {
         {
           provide: UserRepository,
           useValue: userRepository,
+        },
+        {
+          provide: KafkaService,
+          useValue: kafkaService,
         },
       ],
     }).compile();
@@ -233,6 +242,63 @@ describe('UserService', () => {
 
       expect(userRepository.findById).not.toHaveBeenCalled();
       expect(userRepository.changeBalance).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('handleTransactionSaved', () => {
+    const activeUser: UserEntity = {
+      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+      phone: '9001001234',
+      login: 'petr_sidorov',
+      firstName: 'Петр',
+      lastName: 'Сидоров',
+      passwordHash: 'hash',
+      passwordSalt: 'salt',
+      balance: '1000',
+      isDeleted: false,
+    };
+
+    it('emits BalanceChanged COMPLETED when balance update succeeds', async () => {
+      userRepository.findById.mockResolvedValue(activeUser);
+
+      await service.handleTransactionSaved({
+        transactionId: 'tx-1',
+        userId: activeUser.userId,
+        amount: '500',
+        transactionType: TransactionType.DEPOSIT,
+      });
+
+      expect(userRepository.changeBalance).toHaveBeenCalledWith({
+        userId: activeUser.userId,
+        balance: '1500',
+      });
+      expect(kafkaService.produce).toHaveBeenCalledWith({
+        eventName: EventNameEnum.BalanceChanged,
+        data: {
+          transactionId: 'tx-1',
+          status: BalanceChangedStatus.COMPLETED,
+        },
+      });
+    });
+
+    it('emits BalanceChanged FAILED when balance update fails', async () => {
+      userRepository.findById.mockResolvedValue(activeUser);
+
+      await service.handleTransactionSaved({
+        transactionId: 'tx-2',
+        userId: activeUser.userId,
+        amount: '5000',
+        transactionType: TransactionType.WITHDRAWAL,
+      });
+
+      expect(userRepository.changeBalance).not.toHaveBeenCalled();
+      expect(kafkaService.produce).toHaveBeenCalledWith({
+        eventName: EventNameEnum.BalanceChanged,
+        data: {
+          transactionId: 'tx-2',
+          status: BalanceChangedStatus.FAILED,
+        },
+      });
     });
   });
 });

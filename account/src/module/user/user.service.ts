@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import * as argon from 'argon2';
 import type { Cache } from 'cache-manager';
+import { KafkaService } from '../../config/kafka/kafka.service.js';
 import type { ChangeBalanceDto } from './dto/change-balance.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
@@ -16,13 +17,20 @@ import { SignInDto } from './dto/sign-in.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserDto } from './dto/user.dto.js';
 import { UserRepository } from './user.repository.js';
-import { TransactionType } from './user.types.js';
+import {
+  BalanceChangedStatus,
+  type EventBalanceChangedData,
+  EventNameEnum,
+  type EventTransactionSavedData,
+  TransactionType,
+} from './user.types.js';
 
 @Injectable()
 export class UserService {
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly userRepository: UserRepository,
+    private readonly kafkaService: KafkaService,
   ) {}
 
   async create(user: CreateUserDto): Promise<void> {
@@ -76,6 +84,30 @@ export class UserService {
       userId,
       balance: newBalance.toString(),
     });
+  }
+
+  async handleTransactionSaved(params: EventTransactionSavedData): Promise<void> {
+    const { transactionId, userId, amount, transactionType } = params;
+    try {
+      await this.changeBalance({ userId, amount, transactionType });
+      const data: EventBalanceChangedData = {
+        transactionId,
+        status: BalanceChangedStatus.COMPLETED,
+      };
+      await this.kafkaService.produce({
+        eventName: EventNameEnum.BalanceChanged,
+        data,
+      });
+    } catch {
+      const data: EventBalanceChangedData = {
+        transactionId,
+        status: BalanceChangedStatus.FAILED,
+      };
+      await this.kafkaService.produce({
+        eventName: EventNameEnum.BalanceChanged,
+        data,
+      });
+    }
   }
 
   async verification({ login, password }: SignInDto): Promise<boolean> {
