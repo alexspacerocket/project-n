@@ -1,0 +1,29 @@
+info:
+  name: Change Balance
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: '{{baseUrl}}/user/balance'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "userId": "{{userId}}",
+        "amount": "1000",
+        "transactionType": "DEPOSIT"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Update user balance in kopecks (DEPOSIT or WITHDRAWAL; returns 200 OK, 409 Conflict on insufficient funds, 404 Not Found if user is missing or soft-deleted)

@@ -1,0 +1,52 @@
+info:
+  name: Get All Transactions
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: '{{transactionBaseUrl}}?take=20&skip=0'
+  params:
+    - name: take
+      value: '20'
+      type: query
+      description: Number of transactions to retrieve
+    - name: skip
+      value: '0'
+      type: query
+      description: Number of transactions to skip
+    - name: ids
+      value: '{{transactionId}}'
+      type: query
+      description: Filter by transaction UUID (repeatable)
+      disabled: true
+    - name: userIds
+      value: '{{userId}}'
+      type: query
+      description: Filter by user UUID (repeatable)
+      disabled: true
+    - name: amounts
+      value: '1000'
+      type: query
+      description: Filter by amount in kopecks (repeatable)
+      disabled: true
+    - name: type
+      value: DEPOSIT
+      type: query
+      description: Filter by transaction type (DEPOSIT, WITHDRAWAL, TRANSFER)
+      disabled: true
+    - name: status
+      value: COMPLETED
+      type: query
+      description: Filter by transaction status (IN_PROGRESS, COMPLETED, FAILED)
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Retrieve paginated list of transactions with optional filters (ids, userIds, amounts, type, status)

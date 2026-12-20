@@ -13,9 +13,15 @@ request:
       value: http://localhost:9001/api/auth
     - name: refreshToken
       value: ''
+    - name: transactionBaseUrl
+      value: http://localhost:9002/api/transaction
+    - name: transactionId
+      value: 00000000-0000-0000-0000-000000000000
+    - name: recipientId
+      value: 00000000-0000-0000-0000-000000000000
 
 docs:
-  content: REST API collection for Account Microservice (Users CRUD)
+  content: REST API collection for Account, Auth, and Transaction microservices
   type: text/markdown
 bundled: false
 extensions:

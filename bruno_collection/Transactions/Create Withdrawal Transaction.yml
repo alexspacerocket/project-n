@@ -1,0 +1,29 @@
+info:
+  name: Create Withdrawal Transaction
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: '{{transactionBaseUrl}}'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "userId": "{{userId}}",
+        "amount": "400",
+        "transactionType": "WITHDRAWAL"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Create a WITHDRAWAL transaction (starts IN_PROGRESS, transitions to COMPLETED or FAILED on insufficient funds via Kafka Saga)

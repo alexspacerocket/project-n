@@ -1,0 +1,29 @@
+info:
+  name: Create Deposit Transaction
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: '{{transactionBaseUrl}}'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "userId": "{{userId}}",
+        "amount": "1000",
+        "transactionType": "DEPOSIT"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Create a DEPOSIT transaction (starts IN_PROGRESS, emits TransactionSaved to Kafka, account updates balance and emits BalanceChanged)

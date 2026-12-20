@@ -1,0 +1,30 @@
+info:
+  name: Create Transfer Transaction
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: '{{transactionBaseUrl}}'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "userId": "{{userId}}",
+        "recipient": "{{recipientId}}",
+        "amount": "300",
+        "transactionType": "TRANSFER"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Create a TRANSFER transaction (saves debit and credit rows atomically in DB, then emits two TransactionSaved events to Kafka)

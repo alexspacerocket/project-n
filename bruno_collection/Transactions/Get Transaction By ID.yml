@@ -1,0 +1,18 @@
+info:
+  name: Get Transaction By ID
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: '{{transactionBaseUrl}}/{{transactionId}}'
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Retrieve a single transaction by UUID (returns 400 on invalid UUID, 404 if not found)
