@@ -1,11 +1,12 @@
 import * as crypto from 'node:crypto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as argon from 'argon2';
 import type { UserEntity } from './entities/user.entity.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
+import { TransactionType } from './user.types.js';
 
 describe('UserService', () => {
   let service: UserService;
@@ -14,6 +15,7 @@ describe('UserService', () => {
     findByLogin: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     deleteUser: ReturnType<typeof vi.fn>;
+    changeBalance: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -24,6 +26,7 @@ describe('UserService', () => {
       findByLogin: vi.fn(),
       findById: vi.fn(),
       deleteUser: vi.fn().mockResolvedValue(undefined),
+      changeBalance: vi.fn().mockResolvedValue(undefined),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -138,5 +141,98 @@ describe('UserService', () => {
 
     expect(cacheManager.del).not.toHaveBeenCalled();
     expect(userRepository.deleteUser).not.toHaveBeenCalled();
+  });
+
+  describe('changeBalance', () => {
+    const activeUser: UserEntity = {
+      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+      phone: '9001001234',
+      login: 'petr_sidorov',
+      firstName: 'Петр',
+      lastName: 'Сидоров',
+      passwordHash: 'hash',
+      passwordSalt: 'salt',
+      balance: '1000',
+      isDeleted: false,
+    };
+
+    it('adds amount using exact integer arithmetic on DEPOSIT', async () => {
+      userRepository.findById.mockResolvedValue(activeUser);
+
+      await service.changeBalance({
+        userId: activeUser.userId,
+        amount: '500',
+        transactionType: TransactionType.DEPOSIT,
+      });
+
+      expect(userRepository.changeBalance).toHaveBeenCalledWith({
+        userId: activeUser.userId,
+        balance: '1500',
+      });
+    });
+
+    it('subtracts amount on WITHDRAWAL when funds are sufficient', async () => {
+      userRepository.findById.mockResolvedValue(activeUser);
+
+      await service.changeBalance({
+        userId: activeUser.userId,
+        amount: '400',
+        transactionType: TransactionType.WITHDRAWAL,
+      });
+
+      expect(userRepository.changeBalance).toHaveBeenCalledWith({
+        userId: activeUser.userId,
+        balance: '600',
+      });
+    });
+
+    it('throws ConflictException when WITHDRAWAL exceeds balance', async () => {
+      userRepository.findById.mockResolvedValue(activeUser);
+
+      await expect(
+        service.changeBalance({
+          userId: activeUser.userId,
+          amount: '1001',
+          transactionType: TransactionType.WITHDRAWAL,
+        }),
+      ).rejects.toThrow(new ConflictException('Insufficient funds'));
+
+      expect(userRepository.changeBalance).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException for missing or soft-deleted user', async () => {
+      userRepository.findById.mockResolvedValueOnce(null);
+      await expect(
+        service.changeBalance({
+          userId: 'missing-id',
+          amount: '100',
+          transactionType: TransactionType.DEPOSIT,
+        }),
+      ).rejects.toThrow(new NotFoundException('User not found'));
+
+      userRepository.findById.mockResolvedValueOnce({ ...activeUser, isDeleted: true });
+      await expect(
+        service.changeBalance({
+          userId: activeUser.userId,
+          amount: '100',
+          transactionType: TransactionType.DEPOSIT,
+        }),
+      ).rejects.toThrow(new NotFoundException('User not found'));
+
+      expect(userRepository.changeBalance).not.toHaveBeenCalled();
+    });
+
+    it.each(['0', '-10', 'abc'])('throws BadRequestException for invalid amount %s', async (amount) => {
+      await expect(
+        service.changeBalance({
+          userId: activeUser.userId,
+          amount,
+          transactionType: TransactionType.DEPOSIT,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(userRepository.findById).not.toHaveBeenCalled();
+      expect(userRepository.changeBalance).not.toHaveBeenCalled();
+    });
   });
 });

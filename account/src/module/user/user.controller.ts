@@ -1,4 +1,18 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
+import { ChangeBalanceDto } from './dto/change-balance.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { SignInDto } from './dto/sign-in.dto.js';
@@ -13,6 +27,13 @@ export class UserController {
   @Post()
   create(@Body() createUserDto: CreateUserDto) {
     return this.userService.create(createUserDto);
+  }
+
+  @Post('/balance')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  balance(@Body() body: ChangeBalanceDto): Promise<void> {
+    return this.userService.changeBalance(body);
   }
 
   @Get()

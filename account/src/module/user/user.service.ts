@@ -1,14 +1,22 @@
 import * as crypto from 'node:crypto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as argon from 'argon2';
 import type { Cache } from 'cache-manager';
+import type { ChangeBalanceDto } from './dto/change-balance.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { SignInDto } from './dto/sign-in.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserDto } from './dto/user.dto.js';
 import { UserRepository } from './user.repository.js';
+import { TransactionType } from './user.types.js';
 
 @Injectable()
 export class UserService {
@@ -34,6 +42,39 @@ export class UserService {
       passwordHash: hash,
       passwordSalt: salt.toString('hex'),
       ...user,
+    });
+  }
+
+  async changeBalance(params: ChangeBalanceDto): Promise<void> {
+    const { userId, amount, transactionType } = params;
+
+    if (!/^\d+$/.test(amount) || BigInt(amount) <= 0n) {
+      throw new BadRequestException('Amount must be a positive integer string');
+    }
+
+    const user = await this.userRepository.findById(userId);
+    if (!user || user.isDeleted) {
+      throw new NotFoundException('User not found');
+    }
+
+    const currentBalance = BigInt(user.balance);
+    const delta = BigInt(amount);
+    let newBalance: bigint;
+
+    if (transactionType === TransactionType.DEPOSIT) {
+      newBalance = currentBalance + delta;
+    } else if (transactionType === TransactionType.WITHDRAWAL) {
+      newBalance = currentBalance - delta;
+      if (newBalance < 0n) {
+        throw new ConflictException('Insufficient funds');
+      }
+    } else {
+      throw new BadRequestException('Unsupported transaction type');
+    }
+
+    await this.userRepository.changeBalance({
+      userId,
+      balance: newBalance.toString(),
     });
   }
 
