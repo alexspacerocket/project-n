@@ -1,14 +1,13 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { KafkaModule } from '@project-n/shared';
-import { TransactionEntity } from './entities/transaction.entity.js';
+import { DatabaseModule } from '../database/database.module.js';
 import { TransactionController } from './transaction.controller.js';
 import { TransactionKafkaController } from './transaction.kafka-controller.js';
 import { TransactionRepository } from './transaction.repository.js';
 import { TransactionService } from './transaction.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TransactionEntity]), KafkaModule],
+  imports: [DatabaseModule, KafkaModule],
   controllers: [TransactionController, TransactionKafkaController],
   providers: [TransactionService, TransactionRepository],
 })

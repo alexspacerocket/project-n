@@ -1,106 +1,163 @@
-import type { Repository } from 'typeorm';
-import type { UserEntity } from './entities/user.entity.js';
+import { ConflictException } from '@nestjs/common';
+import { BalanceChangedStatus, TransactionType } from '@project-n/shared';
+import type { Database } from '../database/database.config.js';
+import type { UserRecord } from '../database/schema.js';
 import { UserRepository } from './user.repository.js';
 
-describe('UserRepository', () => {
-  let whereMock: ReturnType<typeof vi.fn>;
-  let andWhereMock: ReturnType<typeof vi.fn>;
-  let getOneMock: ReturnType<typeof vi.fn>;
-  let takeMock: ReturnType<typeof vi.fn>;
-  let skipMock: ReturnType<typeof vi.fn>;
-  let updateMock: ReturnType<typeof vi.fn>;
-  let userRepository: UserRepository;
+const sampleUser: UserRecord = {
+  userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+  phone: '9001001234',
+  login: 'petr_sidorov',
+  firstName: 'Петр',
+  lastName: 'Сидоров',
+  passwordHash: 'hash',
+  passwordSalt: 'salt',
+  balance: 1000n,
+  isDeleted: false,
+  createdAt: new Date('2026-12-20T12:00:00.000Z'),
+  updatedAt: new Date('2026-12-20T12:00:00.000Z'),
+};
 
-  beforeEach(() => {
-    whereMock = vi.fn().mockReturnThis();
-    andWhereMock = vi.fn().mockReturnThis();
-    getOneMock = vi.fn().mockResolvedValue(null);
-    takeMock = vi.fn().mockReturnThis();
-    skipMock = vi.fn().mockReturnThis();
-    updateMock = vi.fn().mockResolvedValue(undefined);
+describe('UserRepository (Drizzle)', () => {
+  it('createUser maps PostgreSQL unique violation (23505) to ConflictException', async () => {
+    const returningMock = vi.fn().mockRejectedValue({ cause: { code: '23505' } });
+    const valuesMock = vi.fn().mockReturnValue({ returning: returningMock });
+    const insertMock = vi.fn().mockReturnValue({ values: valuesMock });
+    const repo = new UserRepository({ insert: insertMock } as unknown as Database);
 
-    const queryBuilder = {
-      where: whereMock,
-      andWhere: andWhereMock,
-      getOne: getOneMock,
-      take: takeMock,
-      skip: skipMock,
-    };
+    await expect(
+      repo.createUser({
+        phone: sampleUser.phone,
+        login: sampleUser.login,
+        firstName: sampleUser.firstName,
+        lastName: sampleUser.lastName,
+        passwordHash: sampleUser.passwordHash,
+        passwordSalt: sampleUser.passwordSalt,
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
 
-    const ormRepository = {
-      createQueryBuilder: vi.fn().mockReturnValue(queryBuilder),
+  it('applyBalanceChange returns ok with updated balance on DEPOSIT', async () => {
+    const returningMock = vi.fn().mockResolvedValue([{ balance: 1500n }]);
+    const whereMock = vi.fn().mockReturnValue({ returning: returningMock });
+    const setMock = vi.fn().mockReturnValue({ where: whereMock });
+    const updateMock = vi.fn().mockReturnValue({ set: setMock });
+    const repo = new UserRepository({ update: updateMock } as unknown as Database);
+
+    const result = await repo.applyBalanceChange({
+      userId: sampleUser.userId,
+      delta: 500n,
+      transactionType: TransactionType.DEPOSIT,
+    });
+
+    expect(result).toEqual({ ok: true, balance: 1500n });
+  });
+
+  it('applyBalanceChange returns INSUFFICIENT_FUNDS when conditional WITHDRAWAL matches no row but user is active', async () => {
+    const returningMock = vi.fn().mockResolvedValue([]);
+    const updateWhereMock = vi.fn().mockReturnValue({ returning: returningMock });
+    const setMock = vi.fn().mockReturnValue({ where: updateWhereMock });
+    const updateMock = vi.fn().mockReturnValue({ set: setMock });
+
+    const limitMock = vi.fn().mockResolvedValue([{ userId: sampleUser.userId }]);
+    const selectWhereMock = vi.fn().mockReturnValue({ limit: limitMock });
+    const fromMock = vi.fn().mockReturnValue({ where: selectWhereMock });
+    const selectMock = vi.fn().mockReturnValue({ from: fromMock });
+
+    const repo = new UserRepository({
       update: updateMock,
-    } as unknown as Repository<UserEntity>;
+      select: selectMock,
+    } as unknown as Database);
 
-    userRepository = new UserRepository(ormRepository);
+    const result = await repo.applyBalanceChange({
+      userId: sampleUser.userId,
+      delta: 5000n,
+      transactionType: TransactionType.WITHDRAWAL,
+    });
+
+    expect(result).toEqual({ ok: false, reason: 'INSUFFICIENT_FUNDS' });
   });
 
-  describe('qb', () => {
-    it('adds isDeleted=false and login condition when login filter is provided', () => {
-      userRepository.qb({ login: 'petr_sidorov' });
+  it('applyBalanceChange returns NOT_FOUND when conditional WITHDRAWAL finds no active user', async () => {
+    const returningMock = vi.fn().mockResolvedValue([]);
+    const updateWhereMock = vi.fn().mockReturnValue({ returning: returningMock });
+    const setMock = vi.fn().mockReturnValue({ where: updateWhereMock });
+    const updateMock = vi.fn().mockReturnValue({ set: setMock });
 
-      expect(andWhereMock).toHaveBeenCalledWith('user.isDeleted = :isDeleted', {
-        isDeleted: false,
-      });
-      expect(andWhereMock).toHaveBeenCalledWith('user.login = :login', {
-        login: 'petr_sidorov',
-      });
+    const limitMock = vi.fn().mockResolvedValue([]);
+    const selectWhereMock = vi.fn().mockReturnValue({ limit: limitMock });
+    const fromMock = vi.fn().mockReturnValue({ where: selectWhereMock });
+    const selectMock = vi.fn().mockReturnValue({ from: fromMock });
+
+    const repo = new UserRepository({
+      update: updateMock,
+      select: selectMock,
+    } as unknown as Database);
+
+    const result = await repo.applyBalanceChange({
+      userId: 'missing-id',
+      delta: 100n,
+      transactionType: TransactionType.WITHDRAWAL,
     });
 
-    it('always adds isDeleted=false and omits login condition when login filter is omitted', () => {
-      userRepository.qb({});
-
-      expect(andWhereMock).toHaveBeenCalledTimes(1);
-      expect(andWhereMock).toHaveBeenCalledWith('user.isDeleted = :isDeleted', {
-        isDeleted: false,
-      });
-    });
+    expect(result).toEqual({ ok: false, reason: 'NOT_FOUND' });
   });
 
-  it('soft deletes user by setting isDeleted to true', async () => {
-    await userRepository.deleteUser('user-1');
+  it('processSagaTransaction returns existing status without applying balance change on duplicate transactionId', async () => {
+    const onConflictReturningMock = vi.fn().mockResolvedValue([]);
+    const onConflictMock = vi.fn().mockReturnValue({ returning: onConflictReturningMock });
+    const valuesMock = vi.fn().mockReturnValue({ onConflictDoNothing: onConflictMock });
+    const insertMock = vi.fn().mockReturnValue({ values: valuesMock });
 
-    expect(updateMock).toHaveBeenCalledWith({ userId: 'user-1' }, { isDeleted: true });
+    const limitMock = vi.fn().mockResolvedValue([{ status: BalanceChangedStatus.COMPLETED }]);
+    const selectWhereMock = vi.fn().mockReturnValue({ limit: limitMock });
+    const fromMock = vi.fn().mockReturnValue({ where: selectWhereMock });
+    const selectMock = vi.fn().mockReturnValue({ from: fromMock });
+    const updateMock = vi.fn();
+
+    const tx = { insert: insertMock, select: selectMock, update: updateMock };
+    const transactionMock = vi.fn((cb: (t: typeof tx) => unknown) => cb(tx));
+    const repo = new UserRepository({ transaction: transactionMock } as unknown as Database);
+
+    const status = await repo.processSagaTransaction({
+      transactionId: 'tx-dup',
+      userId: sampleUser.userId,
+      delta: 500n,
+      transactionType: TransactionType.DEPOSIT,
+    });
+
+    expect(status).toBe(BalanceChangedStatus.COMPLETED);
+    expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it('updateUser strips balance and isDeleted and filters active users', async () => {
-    await userRepository.updateUser({
-      userId: 'user-1',
-      firstName: 'Иван',
-      balance: '999999',
-      isDeleted: true,
+  it('processSagaTransaction applies balance and records COMPLETED status on first delivery', async () => {
+    const onConflictReturningMock = vi
+      .fn()
+      .mockResolvedValue([{ transactionId: 'tx-new', status: 'PENDING' }]);
+    const onConflictMock = vi.fn().mockReturnValue({ returning: onConflictReturningMock });
+    const valuesMock = vi.fn().mockReturnValue({ onConflictDoNothing: onConflictMock });
+    const insertMock = vi.fn().mockReturnValue({ values: valuesMock });
+
+    const balanceReturningMock = vi.fn().mockResolvedValue([{ balance: 1500n }]);
+    const balanceWhereMock = vi.fn().mockReturnValue({ returning: balanceReturningMock });
+    const processedWhereMock = vi.fn().mockResolvedValue(undefined);
+    const updateMock = vi
+      .fn()
+      .mockReturnValueOnce({ set: vi.fn().mockReturnValue({ where: balanceWhereMock }) })
+      .mockReturnValueOnce({ set: vi.fn().mockReturnValue({ where: processedWhereMock }) });
+
+    const tx = { insert: insertMock, update: updateMock };
+    const transactionMock = vi.fn((cb: (t: typeof tx) => unknown) => cb(tx));
+    const repo = new UserRepository({ transaction: transactionMock } as unknown as Database);
+
+    const status = await repo.processSagaTransaction({
+      transactionId: 'tx-new',
+      userId: sampleUser.userId,
+      delta: 500n,
+      transactionType: TransactionType.DEPOSIT,
     });
 
-    expect(updateMock).toHaveBeenCalledWith(
-      { userId: 'user-1', isDeleted: false },
-      { firstName: 'Иван' },
-    );
-  });
-
-  it('changeBalance updates balance only for active user', async () => {
-    await userRepository.changeBalance({ userId: 'user-1', balance: '1500' });
-
-    expect(updateMock).toHaveBeenCalledWith(
-      { userId: 'user-1', isDeleted: false },
-      { balance: '1500' },
-    );
-  });
-
-  it('checkExistUser groups login/phone OR condition with isDeleted=false', async () => {
-    getOneMock.mockResolvedValue({ userId: 'user-1' });
-
-    const exists = await userRepository.checkExistUser({
-      login: 'petr_sidorov',
-      phone: '9001001234',
-    });
-
-    expect(whereMock).toHaveBeenCalledWith('(user.login = :login OR user.phone = :phone)', {
-      login: 'petr_sidorov',
-      phone: '9001001234',
-    });
-    expect(andWhereMock).toHaveBeenCalledWith('user.isDeleted = :isDeleted', {
-      isDeleted: false,
-    });
-    expect(exists).toBe(true);
+    expect(status).toBe(BalanceChangedStatus.COMPLETED);
+    expect(updateMock).toHaveBeenCalledTimes(2);
   });
 });

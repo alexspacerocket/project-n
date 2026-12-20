@@ -4,7 +4,7 @@ import {
   TransactionType,
 } from '@project-n/shared';
 import { z } from 'zod';
-import type { TransactionEntity } from './entities/transaction.entity.js';
+import type { TransactionRecord } from '../database/schema.js';
 
 export const transactionIdParamSchema = z.uuid();
 
@@ -46,16 +46,18 @@ export type TransactionResponse = {
   amount: string;
   type: TransactionType;
   status: TransactionStatus;
+  transferId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
 
-export const toTransactionResponse = (entity: TransactionEntity): TransactionResponse => ({
+export const toTransactionResponse = (entity: TransactionRecord): TransactionResponse => ({
   id: entity.id,
   userId: entity.userId,
-  amount: entity.amount,
+  amount: entity.amount.toString(),
   type: entity.type,
   status: entity.status,
+  transferId: entity.transferId,
   createdAt: entity.createdAt,
   updatedAt: entity.updatedAt,
 });

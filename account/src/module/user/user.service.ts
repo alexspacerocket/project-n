@@ -14,7 +14,6 @@ import {
   type EventTransactionSavedData,
   KafkaService,
   toStringArray,
-  TransactionType,
 } from '@project-n/shared';
 import * as argon from 'argon2';
 import type { Cache } from 'cache-manager';
@@ -38,15 +37,6 @@ export class UserService {
   ) {}
 
   async create(user: CreateUserInput): Promise<void> {
-    const userExist = await this.userRepository.checkExistUser({
-      phone: user.phone,
-      login: user.login,
-    });
-
-    if (userExist) {
-      throw new ConflictException('User already exist');
-    }
-
     const salt = crypto.randomBytes(32);
     const hash = await argon.hash(user.password, { salt });
 
@@ -67,54 +57,47 @@ export class UserService {
       throw new BadRequestException('Amount must be a positive integer string');
     }
 
-    const user = await this.userRepository.findById(userId);
-    if (!user || user.isDeleted) {
-      throw new NotFoundException('User not found');
-    }
-
-    const currentBalance = BigInt(user.balance);
-    const delta = BigInt(amount);
-    let newBalance: bigint;
-
-    if (transactionType === TransactionType.DEPOSIT) {
-      newBalance = currentBalance + delta;
-    } else if (transactionType === TransactionType.WITHDRAWAL) {
-      newBalance = currentBalance - delta;
-      if (newBalance < 0n) {
-        throw new ConflictException('Insufficient funds');
-      }
-    } else {
-      throw new BadRequestException('Unsupported transaction type');
-    }
-
-    await this.userRepository.changeBalance({
+    const result = await this.userRepository.applyBalanceChange({
       userId,
-      balance: newBalance.toString(),
+      delta: BigInt(amount),
+      transactionType,
     });
+
+    if (!result.ok) {
+      if (result.reason === 'NOT_FOUND') {
+        throw new NotFoundException('User not found');
+      }
+      throw new ConflictException('Insufficient funds');
+    }
   }
 
   async handleTransactionSaved(params: EventTransactionSavedData): Promise<void> {
     const { transactionId, userId, amount, transactionType } = params;
-    try {
-      await this.changeBalance({ userId, amount, transactionType });
-      const data: EventBalanceChangedData = {
-        transactionId,
-        status: BalanceChangedStatus.COMPLETED,
-      };
-      await this.kafkaService.produce({
+
+    if (!/^\d+$/.test(amount) || BigInt(amount) <= 0n) {
+      await this.kafkaService.produce<EventBalanceChangedData>({
         eventName: EventNameEnum.BalanceChanged,
-        data,
+        data: { transactionId, status: BalanceChangedStatus.FAILED },
+      });
+      return;
+    }
+
+    let status: BalanceChangedStatus;
+    try {
+      status = await this.userRepository.processSagaTransaction({
+        transactionId,
+        userId,
+        delta: BigInt(amount),
+        transactionType,
       });
     } catch {
-      const data: EventBalanceChangedData = {
-        transactionId,
-        status: BalanceChangedStatus.FAILED,
-      };
-      await this.kafkaService.produce({
-        eventName: EventNameEnum.BalanceChanged,
-        data,
-      });
+      status = BalanceChangedStatus.FAILED;
     }
+
+    await this.kafkaService.produce<EventBalanceChangedData>({
+      eventName: EventNameEnum.BalanceChanged,
+      data: { transactionId, status },
+    });
   }
 
   async verification({ login, password }: SignInInput): Promise<boolean> {
@@ -150,7 +133,7 @@ export class UserService {
   }
 
   update(id: string, data: UpdateUserInput) {
-    return this.userRepository.updateUser({ userId: id, ...data });
+    return this.userRepository.updateUser(id, data);
   }
 
   async remove(id: string): Promise<void> {

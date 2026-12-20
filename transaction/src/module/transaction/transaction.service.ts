@@ -1,5 +1,4 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
 import {
   BalanceChangedStatus,
   type EventBalanceChangedData,
@@ -10,8 +9,6 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@project-n/shared';
-import { DataSource } from 'typeorm';
-import type { TransactionEntity } from './entities/transaction.entity.js';
 import { TransactionRepository } from './transaction.repository.js';
 import {
   type CreateTransactionInput,
@@ -24,7 +21,6 @@ import {
 export class TransactionService {
   constructor(
     private readonly transactionRepository: TransactionRepository,
-    @InjectDataSource() private readonly dataSource: DataSource,
     private readonly kafkaService: KafkaService,
   ) {}
 
@@ -41,7 +37,7 @@ export class TransactionService {
 
     const transaction = await this.transactionRepository.createTransaction({
       userId,
-      amount,
+      amount: BigInt(amount),
       type: transactionType,
     });
 
@@ -58,69 +54,102 @@ export class TransactionService {
   }
 
   async createTransferTransaction(params: CreateTransactionInput): Promise<void> {
-    const { userId, amount, transactionType, recipient } = params;
-    const queryRunner = this.dataSource.createQueryRunner();
-    let transactionWithdrawal: TransactionEntity;
-    let transactionDeposit: TransactionEntity;
+    const { userId, amount, recipient } = params;
 
-    await queryRunner.connect();
-    await queryRunner.startTransaction('READ COMMITTED');
-    try {
-      transactionWithdrawal = await this.transactionRepository.createTransaction(
-        {
-          userId,
-          amount: `-${amount}`,
-          type: transactionType,
-        },
-        queryRunner.manager,
-      );
-      transactionDeposit = await this.transactionRepository.createTransaction(
-        {
-          userId: recipient,
-          amount,
-          type: transactionType,
-        },
-        queryRunner.manager,
-      );
-      await queryRunner.commitTransaction();
-    } catch (error: unknown) {
-      await queryRunner.rollbackTransaction();
-      throw error;
-    } finally {
-      await queryRunner.release();
-    }
-
-    const dataWithdrawal: EventTransactionSavedData = {
-      userId,
-      amount,
-      transactionId: transactionWithdrawal.id,
-      transactionType: TransactionType.WITHDRAWAL,
-    };
-    await this.kafkaService.produce({
-      eventName: EventNameEnum.TransactionSaved,
-      data: dataWithdrawal,
+    const { debit } = await this.transactionRepository.createTransferPair({
+      senderId: userId,
+      recipientId: recipient!,
+      amount: BigInt(amount),
     });
 
-    const dataDeposit: EventTransactionSavedData = {
-      userId: recipient!,
-      amount,
-      transactionId: transactionDeposit.id,
-      transactionType: TransactionType.DEPOSIT,
-    };
-    await this.kafkaService.produce({
+    // Sequential Saga: emit ONLY Stage 1 (debit sender).
+    // Stage 2 (credit recipient) is emitted only after debit succeeds in account.
+    await this.kafkaService.produce<EventTransactionSavedData>({
       eventName: EventNameEnum.TransactionSaved,
-      data: dataDeposit,
+      data: {
+        userId,
+        amount,
+        transactionId: debit.id,
+        transactionType: TransactionType.WITHDRAWAL,
+      },
     });
   }
 
   async updateStatus(params: EventBalanceChangedData): Promise<void> {
     const { transactionId, status } = params;
-    const transactionStatus =
-      status === BalanceChangedStatus.FAILED
-        ? TransactionStatus.FAILED
-        : TransactionStatus.COMPLETED;
+    const tx = await this.transactionRepository.findById(transactionId);
+    if (!tx) {
+      return;
+    }
 
-    await this.transactionRepository.updateStatus(transactionId, transactionStatus);
+    const isSuccess = status === BalanceChangedStatus.COMPLETED;
+
+    // Regular DEPOSIT / WITHDRAWAL (or compensating refund)
+    if (tx.type !== TransactionType.TRANSFER || !tx.pairedTransactionId) {
+      await this.transactionRepository.updateStatus(
+        tx.id,
+        isSuccess ? TransactionStatus.COMPLETED : TransactionStatus.FAILED,
+      );
+      return;
+    }
+
+    // Stage 1: TRANSFER debit leg (negative amount)
+    if (tx.amount < 0n) {
+      if (!isSuccess) {
+        await this.transactionRepository.updateStatuses(
+          [tx.id, tx.pairedTransactionId],
+          TransactionStatus.FAILED,
+        );
+        return;
+      }
+
+      await this.transactionRepository.updateStatus(tx.id, TransactionStatus.COMPLETED);
+      const credit = await this.transactionRepository.findById(tx.pairedTransactionId);
+      if (credit && credit.status === TransactionStatus.IN_PROGRESS) {
+        await this.kafkaService.produce<EventTransactionSavedData>({
+          eventName: EventNameEnum.TransactionSaved,
+          data: {
+            userId: credit.userId,
+            amount: credit.amount.toString(),
+            transactionId: credit.id,
+            transactionType: TransactionType.DEPOSIT,
+          },
+        });
+      }
+      return;
+    }
+
+    // Stage 2: TRANSFER credit leg (positive amount)
+    if (isSuccess) {
+      await this.transactionRepository.updateStatus(tx.id, TransactionStatus.COMPLETED);
+      return;
+    }
+
+    // Credit failed after sender was already debited -> fail both legs and compensate sender.
+    await this.transactionRepository.updateStatuses(
+      [tx.id, tx.pairedTransactionId],
+      TransactionStatus.FAILED,
+    );
+
+    const debit = await this.transactionRepository.findById(tx.pairedTransactionId);
+    if (debit) {
+      const refund = await this.transactionRepository.createTransaction({
+        userId: debit.userId,
+        amount: tx.amount,
+        type: TransactionType.DEPOSIT,
+        transferId: tx.transferId,
+      });
+
+      await this.kafkaService.produce<EventTransactionSavedData>({
+        eventName: EventNameEnum.TransactionSaved,
+        data: {
+          userId: refund.userId,
+          amount: refund.amount.toString(),
+          transactionId: refund.id,
+          transactionType: TransactionType.DEPOSIT,
+        },
+      });
+    }
   }
 
   async getTransaction(id: string): Promise<TransactionResponse> {

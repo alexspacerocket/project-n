@@ -1,6 +1,6 @@
 import { stringOrArrayQuerySchema, TransactionType } from '@project-n/shared';
 import { z } from 'zod';
-import type { UserEntity } from './entities/user.entity.js';
+import type { UserRecord } from '../database/schema.js';
 
 export const userIdParamSchema = z.uuid();
 
@@ -55,11 +55,11 @@ export type UserResponse = {
   balance: string;
 };
 
-export const toUserResponse = (entity: UserEntity): UserResponse => ({
+export const toUserResponse = (entity: UserRecord): UserResponse => ({
   userId: entity.userId,
   phone: entity.phone,
   login: entity.login,
   firstName: entity.firstName,
   lastName: entity.lastName,
-  balance: entity.balance,
+  balance: entity.balance.toString(),
 });

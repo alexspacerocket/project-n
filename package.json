@@ -6,6 +6,7 @@
     "build:shared": "pnpm --filter @project-n/shared run build",
     "build": "pnpm run build:shared && pnpm --filter account --filter auth --filter transaction run build",
     "lint": "pnpm --filter account --filter auth --filter transaction run lint",
-    "test": "pnpm --filter account --filter auth --filter transaction run test"
+    "test": "pnpm --filter account --filter auth --filter transaction run test",
+    "db:migrate": "pnpm --filter account --filter transaction run db:migrate"
   }
 }

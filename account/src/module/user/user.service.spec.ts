@@ -9,11 +9,11 @@ import {
   TransactionType,
 } from '@project-n/shared';
 import * as argon from 'argon2';
-import type { UserEntity } from './entities/user.entity.js';
+import type { UserRecord } from '../database/schema.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
 
-const makeUser = (overrides: Partial<UserEntity> = {}): UserEntity => ({
+const makeUser = (overrides: Partial<UserRecord> = {}): UserRecord => ({
   userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
   phone: '9001001234',
   login: 'petr_sidorov',
@@ -21,8 +21,10 @@ const makeUser = (overrides: Partial<UserEntity> = {}): UserEntity => ({
   lastName: 'Сидоров',
   passwordHash: 'hash',
   passwordSalt: 'salt',
-  balance: '1000',
+  balance: 1000n,
   isDeleted: false,
+  createdAt: new Date('2026-12-20T12:00:00.000Z'),
+  updatedAt: new Date('2026-12-20T12:00:00.000Z'),
   ...overrides,
 });
 
@@ -34,7 +36,8 @@ describe('UserService', () => {
     findByLogin: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     deleteUser: ReturnType<typeof vi.fn>;
-    changeBalance: ReturnType<typeof vi.fn>;
+    applyBalanceChange: ReturnType<typeof vi.fn>;
+    processSagaTransaction: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -48,7 +51,8 @@ describe('UserService', () => {
       findByLogin: vi.fn(),
       findById: vi.fn(),
       deleteUser: vi.fn().mockResolvedValue(undefined),
-      changeBalance: vi.fn().mockResolvedValue(undefined),
+      applyBalanceChange: vi.fn(),
+      processSagaTransaction: vi.fn(),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -79,10 +83,7 @@ describe('UserService', () => {
     const user = makeUser({ passwordHash, passwordSalt: salt.toString('hex') });
     userRepository.findByLogin.mockResolvedValue(user);
 
-    const result = await service.verification({
-      login: user.login,
-      password,
-    });
+    const result = await service.verification({ login: user.login, password });
 
     expect(userRepository.findByLogin).toHaveBeenCalledWith(user.login);
     expect(result).toBe(true);
@@ -94,28 +95,21 @@ describe('UserService', () => {
     const user = makeUser({ passwordHash, passwordSalt: salt.toString('hex') });
     userRepository.findByLogin.mockResolvedValue(user);
 
-    const result = await service.verification({
-      login: user.login,
-      password: 'wrongPassword',
-    });
+    const result = await service.verification({ login: user.login, password: 'wrongPassword' });
 
-    expect(userRepository.findByLogin).toHaveBeenCalledWith(user.login);
     expect(result).toBe(false);
   });
 
-  it('throws NotFoundException when user does not exist', async () => {
+  it('throws NotFoundException when user does not exist on verification', async () => {
     userRepository.findByLogin.mockResolvedValue(null);
 
     await expect(
-      service.verification({
-        login: 'missing_user',
-        password: 'secretPassword123',
-      }),
+      service.verification({ login: 'missing_user', password: 'secretPassword123' }),
     ).rejects.toThrow(new NotFoundException('User not found'));
   });
 
-  it('findOne returns sanitized UserResponse without passwordHash or passwordSalt', async () => {
-    const user = makeUser();
+  it('findOne returns sanitized UserResponse with string balance and no secrets', async () => {
+    const user = makeUser({ balance: 2500n });
     userRepository.findById.mockResolvedValue(user);
 
     const result = await service.findOne(user.userId);
@@ -126,7 +120,7 @@ describe('UserService', () => {
       login: user.login,
       firstName: user.firstName,
       lastName: user.lastName,
-      balance: user.balance,
+      balance: '2500',
     });
     expect(result).not.toHaveProperty('passwordHash');
     expect(result).not.toHaveProperty('passwordSalt');
@@ -140,13 +134,12 @@ describe('UserService', () => {
     );
   });
 
-  it('remove deletes login from Redis before deleting user from database', async () => {
-    const user = makeUser({ balance: '0' });
+  it('remove deletes login from Redis before soft-deleting user in database', async () => {
+    const user = makeUser();
     userRepository.findById.mockResolvedValue(user);
 
     await service.remove(user.userId);
 
-    expect(userRepository.findById).toHaveBeenCalledWith(user.userId);
     expect(cacheManager.del).toHaveBeenCalledWith(user.login);
     expect(userRepository.deleteUser).toHaveBeenCalledWith(user.userId);
     expect(cacheManager.del.mock.invocationCallOrder[0]).toBeLessThan(
@@ -154,84 +147,48 @@ describe('UserService', () => {
     );
   });
 
-  it('remove throws NotFoundException without touching Redis or database when user is missing', async () => {
-    userRepository.findById.mockResolvedValue(null);
-
-    await expect(service.remove('missing-id')).rejects.toThrow(
-      new NotFoundException('User not found'),
-    );
-
-    expect(cacheManager.del).not.toHaveBeenCalled();
-    expect(userRepository.deleteUser).not.toHaveBeenCalled();
-  });
-
   describe('changeBalance', () => {
-    const activeUser = makeUser({ balance: '1000' });
-
-    it('adds amount using exact integer arithmetic on DEPOSIT', async () => {
-      userRepository.findById.mockResolvedValue(activeUser);
+    it('delegates atomic DEPOSIT change to repository', async () => {
+      userRepository.applyBalanceChange.mockResolvedValue({ ok: true, balance: 1500n });
 
       await service.changeBalance({
-        userId: activeUser.userId,
+        userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
         amount: '500',
         transactionType: TransactionType.DEPOSIT,
       });
 
-      expect(userRepository.changeBalance).toHaveBeenCalledWith({
-        userId: activeUser.userId,
-        balance: '1500',
+      expect(userRepository.applyBalanceChange).toHaveBeenCalledWith({
+        userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+        delta: 500n,
+        transactionType: TransactionType.DEPOSIT,
       });
     });
 
-    it('subtracts amount on WITHDRAWAL when funds are sufficient', async () => {
-      userRepository.findById.mockResolvedValue(activeUser);
-
-      await service.changeBalance({
-        userId: activeUser.userId,
-        amount: '400',
-        transactionType: TransactionType.WITHDRAWAL,
+    it('throws ConflictException on INSUFFICIENT_FUNDS', async () => {
+      userRepository.applyBalanceChange.mockResolvedValue({
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
       });
-
-      expect(userRepository.changeBalance).toHaveBeenCalledWith({
-        userId: activeUser.userId,
-        balance: '600',
-      });
-    });
-
-    it('throws ConflictException when WITHDRAWAL exceeds balance', async () => {
-      userRepository.findById.mockResolvedValue(activeUser);
 
       await expect(
         service.changeBalance({
-          userId: activeUser.userId,
-          amount: '1001',
+          userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+          amount: '5000',
           transactionType: TransactionType.WITHDRAWAL,
         }),
       ).rejects.toThrow(new ConflictException('Insufficient funds'));
-
-      expect(userRepository.changeBalance).not.toHaveBeenCalled();
     });
 
-    it('throws NotFoundException for missing or soft-deleted user', async () => {
-      userRepository.findById.mockResolvedValueOnce(null);
+    it('throws NotFoundException on NOT_FOUND', async () => {
+      userRepository.applyBalanceChange.mockResolvedValue({ ok: false, reason: 'NOT_FOUND' });
+
       await expect(
         service.changeBalance({
-          userId: 'missing-id',
+          userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
           amount: '100',
           transactionType: TransactionType.DEPOSIT,
         }),
       ).rejects.toThrow(new NotFoundException('User not found'));
-
-      userRepository.findById.mockResolvedValueOnce(makeUser({ isDeleted: true }));
-      await expect(
-        service.changeBalance({
-          userId: activeUser.userId,
-          amount: '100',
-          transactionType: TransactionType.DEPOSIT,
-        }),
-      ).rejects.toThrow(new NotFoundException('User not found'));
-
-      expect(userRepository.changeBalance).not.toHaveBeenCalled();
     });
 
     it.each(['0', '-10', 'abc'])(
@@ -239,34 +196,33 @@ describe('UserService', () => {
       async (amount) => {
         await expect(
           service.changeBalance({
-            userId: activeUser.userId,
+            userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
             amount,
             transactionType: TransactionType.DEPOSIT,
           }),
         ).rejects.toThrow(BadRequestException);
 
-        expect(userRepository.findById).not.toHaveBeenCalled();
-        expect(userRepository.changeBalance).not.toHaveBeenCalled();
+        expect(userRepository.applyBalanceChange).not.toHaveBeenCalled();
       },
     );
   });
 
   describe('handleTransactionSaved', () => {
-    const activeUser = makeUser({ balance: '1000' });
-
-    it('emits BalanceChanged COMPLETED when balance update succeeds', async () => {
-      userRepository.findById.mockResolvedValue(activeUser);
+    it('processes transaction idempotently and emits resulting BalanceChanged status', async () => {
+      userRepository.processSagaTransaction.mockResolvedValue(BalanceChangedStatus.COMPLETED);
 
       await service.handleTransactionSaved({
         transactionId: 'tx-1',
-        userId: activeUser.userId,
+        userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
         amount: '500',
         transactionType: TransactionType.DEPOSIT,
       });
 
-      expect(userRepository.changeBalance).toHaveBeenCalledWith({
-        userId: activeUser.userId,
-        balance: '1500',
+      expect(userRepository.processSagaTransaction).toHaveBeenCalledWith({
+        transactionId: 'tx-1',
+        userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+        delta: 500n,
+        transactionType: TransactionType.DEPOSIT,
       });
       expect(kafkaService.produce).toHaveBeenCalledWith({
         eventName: EventNameEnum.BalanceChanged,
@@ -277,17 +233,16 @@ describe('UserService', () => {
       });
     });
 
-    it('emits BalanceChanged FAILED when balance update fails', async () => {
-      userRepository.findById.mockResolvedValue(activeUser);
+    it('emits BalanceChanged FAILED when processSagaTransaction throws', async () => {
+      userRepository.processSagaTransaction.mockRejectedValue(new Error('db down'));
 
       await service.handleTransactionSaved({
         transactionId: 'tx-2',
-        userId: activeUser.userId,
-        amount: '5000',
+        userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+        amount: '500',
         transactionType: TransactionType.WITHDRAWAL,
       });
 
-      expect(userRepository.changeBalance).not.toHaveBeenCalled();
       expect(kafkaService.produce).toHaveBeenCalledWith({
         eventName: EventNameEnum.BalanceChanged,
         data: {

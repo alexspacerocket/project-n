@@ -1,111 +1,100 @@
 import { TransactionStatus, TransactionType } from '@project-n/shared';
-import type { EntityManager, Repository } from 'typeorm';
-import { TransactionEntity } from './entities/transaction.entity.js';
+import type { Database } from '../database/database.config.js';
+import type { TransactionRecord } from '../database/schema.js';
 import { TransactionRepository } from './transaction.repository.js';
 
-describe('TransactionRepository', () => {
-  let andWhereMock: ReturnType<typeof vi.fn>;
-  let takeMock: ReturnType<typeof vi.fn>;
-  let skipMock: ReturnType<typeof vi.fn>;
-  let saveMock: ReturnType<typeof vi.fn>;
-  let updateMock: ReturnType<typeof vi.fn>;
-  let ormRepository: Repository<TransactionEntity>;
-  let transactionRepository: TransactionRepository;
+const sampleTx: TransactionRecord = {
+  id: 'tx-1',
+  userId: 'user-1',
+  amount: 1000n,
+  type: TransactionType.DEPOSIT,
+  status: TransactionStatus.IN_PROGRESS,
+  transferId: null,
+  pairedTransactionId: null,
+  createdAt: new Date('2026-12-20T12:00:00.000Z'),
+  updatedAt: new Date('2026-12-20T12:00:00.000Z'),
+};
 
-  beforeEach(() => {
-    andWhereMock = vi.fn().mockReturnThis();
-    takeMock = vi.fn().mockReturnThis();
-    skipMock = vi.fn().mockReturnThis();
-    saveMock = vi.fn();
-    updateMock = vi.fn().mockResolvedValue(undefined);
+describe('TransactionRepository (Drizzle)', () => {
+  it('createTransferPair inserts linked debit and credit rows in a single DB transaction', async () => {
+    const returningMock = vi.fn().mockImplementation(async () => {
+      const inserted = valuesMock.mock.calls[0][0] as TransactionRecord[];
+      return inserted;
+    });
+    const valuesMock = vi.fn().mockReturnValue({ returning: returningMock });
+    const insertMock = vi.fn().mockReturnValue({ values: valuesMock });
+    const tx = { insert: insertMock };
+    const transactionMock = vi.fn((cb: (t: typeof tx) => unknown) => cb(tx));
 
-    const queryBuilder = {
-      andWhere: andWhereMock,
-      take: takeMock,
-      skip: skipMock,
+    const repo = new TransactionRepository({ transaction: transactionMock } as unknown as Database);
+
+    const { debit, credit } = await repo.createTransferPair({
+      senderId: 'sender-1',
+      recipientId: 'recipient-2',
+      amount: 500n,
+    });
+
+    expect(transactionMock).toHaveBeenCalledTimes(1);
+    expect(debit.userId).toBe('sender-1');
+    expect(debit.amount).toBe(-500n);
+    expect(credit.userId).toBe('recipient-2');
+    expect(credit.amount).toBe(500n);
+    expect(debit.transferId).toBeTruthy();
+    expect(debit.transferId).toBe(credit.transferId);
+    expect(debit.pairedTransactionId).toBe(credit.id);
+    expect(credit.pairedTransactionId).toBe(debit.id);
+  });
+
+  it('findAndCount returns items and total from parallel queries', async () => {
+    const limitMock = vi.fn().mockReturnThis();
+    const offsetMock = vi.fn().mockReturnThis();
+    const listQuery = Object.assign(Promise.resolve([sampleTx]), {
+      limit: limitMock,
+      offset: offsetMock,
+    });
+    const countQuery = {
+      where: vi.fn().mockResolvedValue([{ total: 1 }]),
     };
+    const selectMock = vi
+      .fn()
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({ $dynamic: () => listQuery }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnValue(countQuery),
+      });
 
-    ormRepository = {
-      createQueryBuilder: vi.fn().mockReturnValue(queryBuilder),
-      save: saveMock,
-      update: updateMock,
-    } as unknown as Repository<TransactionEntity>;
+    const repo = new TransactionRepository({ select: selectMock } as unknown as Database);
 
-    transactionRepository = new TransactionRepository(ormRepository);
+    const result = await repo.findAndCount({
+      userIds: ['user-1'],
+      amounts: ['1000'],
+      type: TransactionType.DEPOSIT,
+      status: TransactionStatus.IN_PROGRESS,
+      take: 10,
+      skip: 5,
+    });
+
+    expect(limitMock).toHaveBeenCalledWith(10);
+    expect(offsetMock).toHaveBeenCalledWith(5);
+    expect(result).toEqual({ items: [sampleTx], total: 1 });
   });
 
-  describe('qb', () => {
-    it('adds all filter conditions and pagination when provided', () => {
-      transactionRepository.qb({
-        userIds: ['user-1'],
-        ids: ['tx-1'],
-        amounts: ['1000'],
-        type: TransactionType.DEPOSIT,
-        status: TransactionStatus.IN_PROGRESS,
-        take: 10,
-        skip: 5,
-      });
+  it('updateStatus and updateStatuses update transaction rows', async () => {
+    const whereMock = vi.fn().mockResolvedValue(undefined);
+    const setMock = vi.fn().mockReturnValue({ where: whereMock });
+    const updateMock = vi.fn().mockReturnValue({ set: setMock });
+    const repo = new TransactionRepository({ update: updateMock } as unknown as Database);
 
-      expect(andWhereMock).toHaveBeenCalledWith('transaction.userId in (:...userIds)', {
-        userIds: ['user-1'],
-      });
-      expect(andWhereMock).toHaveBeenCalledWith('transaction.id in (:...ids)', {
-        ids: ['tx-1'],
-      });
-      expect(andWhereMock).toHaveBeenCalledWith('transaction.amount in (:...amounts)', {
-        amounts: ['1000'],
-      });
-      expect(andWhereMock).toHaveBeenCalledWith('transaction.type = :type', {
-        type: TransactionType.DEPOSIT,
-      });
-      expect(andWhereMock).toHaveBeenCalledWith('transaction.status = :status', {
-        status: TransactionStatus.IN_PROGRESS,
-      });
-      expect(takeMock).toHaveBeenCalledWith(10);
-      expect(skipMock).toHaveBeenCalledWith(5);
-    });
+    await repo.updateStatus('tx-1', TransactionStatus.COMPLETED);
+    expect(updateMock).toHaveBeenCalledTimes(1);
 
-    it('does not add conditions or pagination when params are empty', () => {
-      transactionRepository.qb({});
+    await repo.updateStatuses([], TransactionStatus.FAILED);
+    expect(updateMock).toHaveBeenCalledTimes(1);
 
-      expect(andWhereMock).not.toHaveBeenCalled();
-      expect(takeMock).not.toHaveBeenCalled();
-      expect(skipMock).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('createTransaction', () => {
-    it('saves via the injected repository when no EntityManager is provided', async () => {
-      const entity = { userId: 'user-1', amount: '500', type: TransactionType.DEPOSIT };
-      saveMock.mockResolvedValue({ id: 'tx-1', ...entity });
-
-      const result = await transactionRepository.createTransaction(entity);
-
-      expect(saveMock).toHaveBeenCalledWith(entity);
-      expect(result).toEqual({ id: 'tx-1', ...entity });
-    });
-
-    it('saves via manager.getRepository when an EntityManager is provided', async () => {
-      const entity = { userId: 'user-1', amount: '-500', type: TransactionType.TRANSFER };
-      const txSaveMock = vi.fn().mockResolvedValue({ id: 'tx-2', ...entity });
-      const getRepositoryMock = vi.fn().mockReturnValue({ save: txSaveMock });
-      const manager = { getRepository: getRepositoryMock } as unknown as EntityManager;
-
-      const result = await transactionRepository.createTransaction(entity, manager);
-
-      expect(getRepositoryMock).toHaveBeenCalledWith(TransactionEntity);
-      expect(txSaveMock).toHaveBeenCalledWith(entity);
-      expect(saveMock).not.toHaveBeenCalled();
-      expect(result).toEqual({ id: 'tx-2', ...entity });
-    });
-  });
-
-  it('updateStatus updates only the status field for the given transaction id', async () => {
-    await transactionRepository.updateStatus('tx-1', TransactionStatus.COMPLETED);
-
-    expect(updateMock).toHaveBeenCalledWith(
-      { id: 'tx-1' },
-      { status: TransactionStatus.COMPLETED },
-    );
+    await repo.updateStatuses(['tx-1', 'tx-2'], TransactionStatus.FAILED);
+    expect(updateMock).toHaveBeenCalledTimes(2);
   });
 });

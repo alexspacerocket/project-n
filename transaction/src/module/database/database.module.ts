@@ -1,17 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { databaseOptions } from './database.config.js';
+import { DrizzleModule } from '@nestjs/drizzle';
+import { drizzleOptions } from './database.config.js';
 
 @Module({
   imports: [
     ConfigModule,
-    // forRootAsync waits for ConfigModule to load .env and injects ConfigService into the options factory
-    TypeOrmModule.forRootAsync({
+    DrizzleModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => databaseOptions(config),
+      useFactory: (config: ConfigService) => drizzleOptions(config),
     }),
   ],
+  exports: [DrizzleModule],
 })
 export class DatabaseModule {}

@@ -61,6 +61,7 @@ describe('TransactionController', () => {
       amount: '1000',
       type: TransactionType.DEPOSIT,
       status: TransactionStatus.IN_PROGRESS,
+      transferId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

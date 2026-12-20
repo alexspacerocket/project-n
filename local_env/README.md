@@ -98,29 +98,27 @@ docker compose -f local_env/docker-compose.yaml up -d && (pnpm --dir account run
 
 > `Ctrl+C` остановит все Node.js-процессы. Контейнеры Docker при этом останутся работать в фоне — остановить их можно командой `docker compose -f local_env/docker-compose.yaml down`.
 
-## Миграции БД (`account` и `transaction`)
+## Миграции БД (`account` и `transaction`, Drizzle ORM)
 
 Все команды выполняются из корня репозитория:
 
 ```bash
-# Сгенерировать новую миграцию по изменениям в entity (например, AddIndexForFieldLogin)
-pnpm --dir account run migration:generate AddIndexForFieldLogin
+# Сгенерировать новую SQL-миграцию по изменениям в src/module/database/schema.ts
+pnpm --dir account run db:generate --name=add_something
+pnpm --dir transaction run db:generate --name=add_something
 
-# Применить неприменённые миграции
-pnpm --dir account run migration:run
+# Применить неприменённые миграции сразу в оба сервиса
+pnpm run db:migrate
 
-# Откатить последнюю миграцию
-pnpm --dir account run migration:revert
+# Или по отдельности
+pnpm --dir account run db:migrate
+pnpm --dir transaction run db:migrate
 
-# Аналогично для сервиса transaction
-pnpm --dir transaction run migration:generate InitTransaction
-pnpm --dir transaction run migration:run
-pnpm --dir transaction run migration:revert
+# Открыть Drizzle Studio
+pnpm --dir account run db:studio
 ```
 
-> В отличие от примера в книге, имя миграции передаётся **позиционным аргументом**, а не через `--name=...`. Файлы миграций подхватываются автоматически по маске `dist/module/database/migrations/*.js`, поэтому вручную добавлять их в `migrations/index.ts` не нужно.
->
-> По умолчанию `DB_MIGRATIONS_RUN=false`: миграции **не** накатываются автоматически при старте сервисов, их нужно запускать явно командой `migration:run`.
+> Схема описывается в `src/module/database/schema.ts`, а миграции генерируются как чистые SQL-файлы в `drizzle/<timestamp>_<name>/migration.sql` (без `nest build` и без автоматического запуска при старте приложения).
 
 ## Проверка и тестирование
 

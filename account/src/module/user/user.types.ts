@@ -1,3 +1,5 @@
+import type { AccountTransactionType } from '@project-n/shared';
+
 export type SearchUserParams = {
   userIds?: string[];
   phones?: string[];
@@ -6,12 +8,16 @@ export type SearchUserParams = {
   skip?: number;
 };
 
-export type CheckExistUserParams = {
-  phone: string;
-  login: string;
+export type AtomicBalanceChangeParams = {
+  userId: string;
+  delta: bigint;
+  transactionType: AccountTransactionType;
 };
 
-export type ChangeBalanceParams = {
-  userId: string;
-  balance: string;
+export type AtomicBalanceResult =
+  | { ok: true; balance: bigint }
+  | { ok: false; reason: 'NOT_FOUND' | 'INSUFFICIENT_FUNDS' };
+
+export type ProcessSagaTransactionParams = AtomicBalanceChangeParams & {
+  transactionId: string;
 };
