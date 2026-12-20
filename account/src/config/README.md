@@ -17,7 +17,7 @@
 | `DB_LOGGING` | Логирование SQL-запросов | `false` |
 | `DB_ENTITIES` | Путь к скомпилированным entity-файлам | `dist/**/*.entity.js` |
 | `DB_MIGRATIONS` | Путь к скомпилированным миграциям | `dist/module/database/migrations/*.js` |
-| `DB_MIGRATIONS_RUN` | Автозапуск миграций при старте приложения | `true` |
+| `DB_MIGRATIONS_RUN` | Автозапуск миграций при старте приложения | `false` |
 | `DB_MIGRATIONS_TABLE_NAME` | Имя таблицы метаданных миграций | `database_migrations` |
 | `REDIS_HOST` | Хост Redis | `localhost` |
 | `REDIS_PORT` | Порт Redis | `6379` |
