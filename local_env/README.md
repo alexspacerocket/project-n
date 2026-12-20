@@ -9,6 +9,8 @@
 | PostgreSQL | `book-dbs` (Docker) | `localhost:5432` (БД `books`, `transaction-db`) | Базы данных сервисов `account` (`books`) и `transaction` (`transaction-db`) |
 | Valkey | `book-valkey` (Docker) | `localhost:6379` | Redis-совместимый кэш |
 | Redis Commander | `book-redis-commander` (Docker) | `http://localhost:29094` | Веб-интерфейс для просмотра Valkey |
+| Kafka | `book-kafka` (Docker, KRaft) | `localhost:29092` | Брокер сообщений для паттерна Saga |
+| Kafka UI | `book-kafka-ui` (Docker) | `http://localhost:29093` | Веб-интерфейс для просмотра топиков и сообщений Kafka |
 | `account` | Node.js / NestJS | `http://localhost:9000/api/account` | Swagger UI: `http://localhost:9000/api/account/docs` |
 | `auth` | Node.js / NestJS | `http://localhost:9001/api/auth` | Swagger UI: `http://localhost:9001/api/auth/docs` |
 | `transaction` | Node.js / NestJS | `http://localhost:9002/api/transaction` | Swagger UI: `http://localhost:9002/api/transaction/docs` |
@@ -66,7 +68,7 @@ docker compose -f local_env/docker-compose.yaml down
 docker compose -f local_env/docker-compose.yaml down -v
 ```
 
-> **Внимание:** флаг `-v` удаляет volume `valkey_data` (данные Valkey). Данные PostgreSQL хранятся на диске в `local_env/volumes/postgres` и через `down -v` не удаляются.
+> **Внимание:** флаг `-v` удаляет именованные volume `valkey_data` (данные Valkey) и `kafka_data` (данные Kafka). Данные PostgreSQL хранятся на диске в `local_env/volumes/postgres` и через `down -v` не удаляются.
 >
 > Скрипт `local_env/sql/init.sql` (создающий БД `transaction-db` и `books`) выполняется автоматически только при инициализации **пустого** volume PostgreSQL. Если `local_env/volumes/postgres` уже существовал ранее, создайте `transaction-db` вручную:
 >
