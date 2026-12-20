@@ -11,7 +11,10 @@ export class GetTransactionsFilterDto {
   })
   @Expose()
   @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  @Transform(({ value }) => {
+    if (value === undefined || value === null) return value;
+    return Array.isArray(value) ? value : [value];
+  })
   @IsString({ each: true })
   readonly ids?: string[];
 
@@ -22,7 +25,10 @@ export class GetTransactionsFilterDto {
   })
   @Expose()
   @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  @Transform(({ value }) => {
+    if (value === undefined || value === null) return value;
+    return Array.isArray(value) ? value : [value];
+  })
   @IsString({ each: true })
   readonly userIds?: string[];
 
@@ -33,7 +39,10 @@ export class GetTransactionsFilterDto {
   })
   @Expose()
   @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  @Transform(({ value }) => {
+    if (value === undefined || value === null) return value;
+    return Array.isArray(value) ? value : [value];
+  })
   @IsString({ each: true })
   readonly amounts?: string[];
 

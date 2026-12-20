@@ -1,3 +1,4 @@
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -19,6 +20,7 @@ async function bootstrap() {
 
   // Global URL prefix for all microservice controllers (e.g., /api/transaction)
   app.setGlobalPrefix(prefix);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   // Define OpenAPI specification metadata for Swagger UI
   const configSwagger = new DocumentBuilder()
