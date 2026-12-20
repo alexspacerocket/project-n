@@ -122,7 +122,7 @@ pnpm --dir account run db:studio
 
 ## Пробы здоровья, rate limiting, resilience и логи
 
-- **HTTP-адаптер:** все 3 сервиса работают на `NodeAdapter` (`@nestjs/platform-node`) с `trustProxy: 'loopback'`, `keepAliveTimeout = 65_000`, `headersTimeout = 66_000` и привязкой к `0.0.0.0`.
+- **HTTP-адаптер:** все 3 сервиса работают на `NodeAdapter` (`@nestjs/platform-node`) с `trustProxy: 'loopback'`, `keepAliveTimeout = 65_000`, `headersTimeout = 66_000` и dual-stack привязкой ко всем интерфейсам (IPv4/IPv6).
 - **Health/Readiness (`@nestjs/terminus`):** вынесены из глобального префикса `/api/*`, помечены `@Public()` и `@SkipThrottle()`, исключены из трассировки Observe:
   - `GET /health` — liveness (без проверок зависимостей, всегда `200 {"status":"ok"}`);
   - `GET /ready` — readiness (`account`: PostgreSQL + Valkey, `auth`: Valkey, `transaction`: PostgreSQL). При `SIGTERM` возвращает `503` в течение `gracefulShutdownTimeoutMs` (1 с), затем процесс завершается.

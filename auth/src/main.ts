@@ -43,6 +43,6 @@ async function bootstrap() {
   SwaggerModule.setup(`${prefix}/docs`, app, document);
 
   configureHttpServerTimeouts(app.getHttpServer());
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port);
 }
 await bootstrap();

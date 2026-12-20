@@ -2,19 +2,30 @@ opencollection: 1.0.0
 
 info:
   name: Account Microservice API
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
 
 request:
   variables:
     - name: baseUrl
       value: http://localhost:9000/api/account
     - name: userId
-      value: 00000000-0000-0000-0000-000000000000
+      value: 2b29032c-61ca-47bd-b477-8772e893179b
     - name: authBaseUrl
       value: http://localhost:9001/api/auth
     - name: refreshToken
-      value: ''
+      value: ""
     - name: accessToken
-      value: ''
+      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJ6anE3eWNPSFhwbEx5bzBiYVVfMEhBIiwic3ViIjoiMmIyOTAzMmMtNjFjYS00N2JkLWI0NzctODc3MmU4OTMxNzliIiwiaWF0IjoxNzk3Nzk4MDU1LCJleHAiOjE3OTc3OTg5NTV9.8fCdBuwxYv4-pnhYBEiySbJlCiMXDwe426eyC_cNxHg
     - name: internalApiKey
       value: dev-internal-api-key-at-least-32-bytes-long!
     - name: transactionBaseUrl

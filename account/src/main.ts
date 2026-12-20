@@ -53,6 +53,6 @@ async function bootstrap() {
 
   configureHttpServerTimeouts(app.getHttpServer());
   await app.startAllMicroservices();
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port);
 }
 await bootstrap();
