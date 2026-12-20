@@ -10,3 +10,8 @@ export type CheckExistUserParams = {
   phone: string;
   login: string;
 };
+
+export type ChangeBalanceParams = {
+  userId: string;
+  balance: string;
+};

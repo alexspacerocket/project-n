@@ -57,6 +57,14 @@ export class UserDto {
   })
   email: string;
 
+  @ApiProperty({
+    description: 'Баланс пользователя',
+    type: String,
+  })
+  @Expose()
+  @IsString()
+  balance: string;
+
   constructor(entity?: Partial<UserEntity>) {
     if (entity) {
       return plainToInstance(UserDto, entity, { excludeExtraneousValues: true });
