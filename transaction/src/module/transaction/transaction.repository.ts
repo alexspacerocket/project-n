@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { DeepPartial, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { Repository } from 'typeorm';
 import { TransactionEntity } from './entities/transaction.entity.js';
-import type { FindTransactionParams } from './transaction.types.js';
+import type { FindTransactionParams, TransactionStatus } from './transaction.types.js';
 
 @Injectable()
 export class TransactionRepository {
@@ -22,6 +22,10 @@ export class TransactionRepository {
     return repository.save(entity);
   }
 
+  async updateStatus(id: string, status: TransactionStatus): Promise<void> {
+    await this.transactionRepository.update({ id }, { status });
+  }
+
   async findById(id: string): Promise<TransactionEntity | null> {
     return this.transactionRepository.findOneBy({ id });
   }
@@ -37,7 +41,7 @@ export class TransactionRepository {
     params: FindTransactionParams = {},
     alias = 'transaction',
   ): SelectQueryBuilder<TransactionEntity> {
-    const { userIds, ids, amounts, type, take, skip } = params;
+    const { userIds, ids, amounts, type, status, take, skip } = params;
     const query = this.transactionRepository.createQueryBuilder(alias);
 
     if (userIds?.length) {
@@ -54,6 +58,10 @@ export class TransactionRepository {
 
     if (type) {
       query.andWhere(`${alias}.type = :type`, { type });
+    }
+
+    if (status) {
+      query.andWhere(`${alias}.status = :status`, { status });
     }
 
     // Paginate

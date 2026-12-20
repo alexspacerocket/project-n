@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose, Transform, Type } from 'class-transformer';
 import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
-import { TransactionType } from '../transaction.types.js';
+import { TransactionStatus, TransactionType } from '../transaction.types.js';
 
 export class GetTransactionsFilterDto {
   @ApiProperty({
@@ -55,6 +55,16 @@ export class GetTransactionsFilterDto {
   @IsOptional()
   @IsEnum(TransactionType)
   readonly type?: TransactionType;
+
+  @ApiProperty({
+    description: 'Статус транзакции',
+    required: false,
+    enum: TransactionStatus,
+  })
+  @Expose()
+  @IsOptional()
+  @IsEnum(TransactionStatus)
+  readonly status?: TransactionStatus;
 
   @ApiProperty({
     description: 'Количество записей на странице',

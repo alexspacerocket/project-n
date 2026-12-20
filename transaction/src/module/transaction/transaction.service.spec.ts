@@ -5,7 +5,7 @@ import { TransactionDto } from './dto/transaction.dto.js';
 import type { TransactionEntity } from './entities/transaction.entity.js';
 import { TransactionRepository } from './transaction.repository.js';
 import { TransactionService } from './transaction.service.js';
-import { TransactionType } from './transaction.types.js';
+import { TransactionStatus, TransactionType } from './transaction.types.js';
 
 describe('TransactionService', () => {
   let service: TransactionService;
@@ -144,6 +144,7 @@ describe('TransactionService', () => {
       userId: 'user-1',
       amount: '1000',
       type: TransactionType.DEPOSIT,
+      status: TransactionStatus.IN_PROGRESS,
       createdAt: new Date('2026-12-20T12:00:00.000Z'),
       updatedAt: new Date('2026-12-20T12:00:00.000Z'),
     };
@@ -167,6 +168,7 @@ describe('TransactionService', () => {
       userId: 'user-1',
       amount: '1000',
       type: TransactionType.DEPOSIT,
+      status: TransactionStatus.IN_PROGRESS,
       createdAt: new Date('2026-12-20T12:00:00.000Z'),
       updatedAt: new Date('2026-12-20T12:00:00.000Z'),
     };

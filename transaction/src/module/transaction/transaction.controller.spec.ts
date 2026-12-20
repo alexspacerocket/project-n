@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { TransactionController } from './transaction.controller.js';
 import { TransactionService } from './transaction.service.js';
-import { TransactionType } from './transaction.types.js';
+import { TransactionStatus, TransactionType } from './transaction.types.js';
 
 describe('TransactionController', () => {
   let controller: TransactionController;
@@ -60,6 +60,7 @@ describe('TransactionController', () => {
       userId: 'user-1',
       amount: '1000',
       type: TransactionType.DEPOSIT,
+      status: TransactionStatus.IN_PROGRESS,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

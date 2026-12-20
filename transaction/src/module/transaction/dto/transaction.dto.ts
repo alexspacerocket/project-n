@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Expose, plainToInstance } from 'class-transformer';
 import { IsDate, IsEnum, IsString } from 'class-validator';
 import type { TransactionEntity } from '../entities/transaction.entity.js';
-import { TransactionType } from '../transaction.types.js';
+import { TransactionStatus, TransactionType } from '../transaction.types.js';
 
 export class TransactionDto {
   @ApiProperty({
@@ -36,6 +36,14 @@ export class TransactionDto {
   @Expose()
   @IsEnum(TransactionType)
   type: TransactionType;
+
+  @ApiProperty({
+    description: 'Статус транзакции',
+    enum: TransactionStatus,
+  })
+  @Expose()
+  @IsEnum(TransactionStatus)
+  status: TransactionStatus;
 
   @ApiProperty({
     description: 'Дата создания транзакции',

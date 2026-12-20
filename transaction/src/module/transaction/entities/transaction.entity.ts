@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { AbstractEntity } from '../../database/abstract.entity.js';
-import { TransactionType } from '../transaction.types.js';
+import { TransactionStatus, TransactionType } from '../transaction.types.js';
 
 @Entity({
   name: 'transaction',
@@ -32,4 +32,13 @@ export class TransactionEntity extends AbstractEntity {
     enum: TransactionType,
   })
   type: TransactionType;
+
+  @Column('enum', {
+    comment: 'Статус транзакции',
+    name: 'status',
+    nullable: false,
+    enum: TransactionStatus,
+    default: TransactionStatus.IN_PROGRESS,
+  })
+  status: TransactionStatus;
 }
