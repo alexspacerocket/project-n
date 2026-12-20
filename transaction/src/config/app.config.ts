@@ -19,4 +19,13 @@ export class ApplicationConfig {
 
   @IsString({ always: true })
   HTTP_VERSION: string;
+
+  @IsString({ always: true })
+  KAFKA_CLIENT_ID: string;
+
+  @IsString({ always: true })
+  KAFKA_CONSUMER_GROUP_ID: string;
+
+  @IsString({ always: true })
+  KAFKA_CLIENT_BROKERS: string;
 }

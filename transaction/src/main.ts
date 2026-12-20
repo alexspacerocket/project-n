@@ -1,7 +1,9 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { MicroserviceOptions } from '@nestjs/microservices';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { kafkaOptionsFactory } from './config/kafka/kafka.config.js';
 import { AppModule, ObserveInstrument } from './module/app.module.js';
 
 async function bootstrap() {
@@ -22,6 +24,9 @@ async function bootstrap() {
   app.setGlobalPrefix(prefix);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
+  // Connect Kafka transport for listening to Saga events
+  app.connectMicroservice<MicroserviceOptions>(kafkaOptionsFactory(config));
+
   // Define OpenAPI specification metadata for Swagger UI
   const configSwagger = new DocumentBuilder()
     .setTitle(`${serviceName} microservice`)
@@ -34,6 +39,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, configSwagger);
   SwaggerModule.setup(`${prefix}/docs`, app, document);
 
+  await app.startAllMicroservices();
   await app.listen(port);
 }
 await bootstrap();

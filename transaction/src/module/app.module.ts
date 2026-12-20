@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
+import { KafkaModule } from '../config/kafka/kafka.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { TransactionModule } from './transaction/transaction.module.js';
 
@@ -20,6 +21,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({ isGlobal: true }),
     // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
     DatabaseModule,
+    KafkaModule,
     TransactionModule,
   ],
 })

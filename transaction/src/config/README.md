@@ -19,3 +19,6 @@
 | `DB_MIGRATIONS` | Путь к скомпилированным миграциям | `dist/module/database/migrations/*.js` |
 | `DB_MIGRATIONS_RUN` | Автозапуск миграций при старте приложения | `false` |
 | `DB_MIGRATIONS_TABLE_NAME` | Имя таблицы метаданных миграций | `database_migrations` |
+| `KAFKA_CLIENT_ID` | Идентификатор клиента Kafka | `transaction` |
+| `KAFKA_CONSUMER_GROUP_ID` | Группа консьюмера Kafka | `transaction-consumer` |
+| `KAFKA_CLIENT_BROKERS` | Список брокеров Kafka (через запятую) | `localhost:29092` |
