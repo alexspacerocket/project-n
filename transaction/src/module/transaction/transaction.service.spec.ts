@@ -1,17 +1,25 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { KafkaService } from '../../config/kafka/kafka.service.js';
 import { TransactionDto } from './dto/transaction.dto.js';
 import type { TransactionEntity } from './entities/transaction.entity.js';
 import { TransactionRepository } from './transaction.repository.js';
 import { TransactionService } from './transaction.service.js';
-import { TransactionStatus, TransactionType } from './transaction.types.js';
+import {
+  BalanceChangedStatus,
+  EventNameEnum,
+  TransactionStatus,
+  TransactionType,
+} from './transaction.types.js';
 
 describe('TransactionService', () => {
   let service: TransactionService;
   let createTransactionMock: ReturnType<typeof vi.fn>;
+  let updateStatusMock: ReturnType<typeof vi.fn>;
   let findByIdMock: ReturnType<typeof vi.fn>;
   let findAndCountMock: ReturnType<typeof vi.fn>;
+  let produceMock: ReturnType<typeof vi.fn>;
   let queryRunner: {
     connect: ReturnType<typeof vi.fn>;
     startTransaction: ReturnType<typeof vi.fn>;
@@ -24,8 +32,10 @@ describe('TransactionService', () => {
 
   beforeEach(async () => {
     createTransactionMock = vi.fn();
+    updateStatusMock = vi.fn().mockResolvedValue(undefined);
     findByIdMock = vi.fn();
     findAndCountMock = vi.fn();
+    produceMock = vi.fn().mockResolvedValue(undefined);
     queryRunner = {
       connect: vi.fn().mockResolvedValue(undefined),
       startTransaction: vi.fn().mockResolvedValue(undefined),
@@ -43,6 +53,7 @@ describe('TransactionService', () => {
           provide: TransactionRepository,
           useValue: {
             createTransaction: createTransactionMock,
+            updateStatus: updateStatusMock,
             findById: findByIdMock,
             findAndCount: findAndCountMock,
           },
@@ -53,13 +64,21 @@ describe('TransactionService', () => {
             createQueryRunner: createQueryRunnerMock,
           },
         },
+        {
+          provide: KafkaService,
+          useValue: {
+            produce: produceMock,
+          },
+        },
       ],
     }).compile();
 
     service = moduleRef.get(TransactionService);
   });
 
-  it('creates a single DEPOSIT transaction without starting a DB transaction', async () => {
+  it('creates a single DEPOSIT transaction and emits TransactionSaved event', async () => {
+    createTransactionMock.mockResolvedValue({ id: 'tx-1' });
+
     await service.create({
       userId: 'user-1',
       amount: '1000',
@@ -71,6 +90,15 @@ describe('TransactionService', () => {
       userId: 'user-1',
       amount: '1000',
       type: TransactionType.DEPOSIT,
+    });
+    expect(produceMock).toHaveBeenCalledWith({
+      eventName: EventNameEnum.TransactionSaved,
+      data: {
+        userId: 'user-1',
+        amount: '1000',
+        transactionId: 'tx-1',
+        transactionType: TransactionType.DEPOSIT,
+      },
     });
   });
 
@@ -85,9 +113,14 @@ describe('TransactionService', () => {
 
     expect(createQueryRunnerMock).not.toHaveBeenCalled();
     expect(createTransactionMock).not.toHaveBeenCalled();
+    expect(produceMock).not.toHaveBeenCalled();
   });
 
-  it('creates debit and credit entries inside a READ COMMITTED transaction on TRANSFER', async () => {
+  it('commits TRANSFER in READ COMMITTED transaction before emitting Kafka events', async () => {
+    createTransactionMock
+      .mockResolvedValueOnce({ id: 'tx-withdraw' })
+      .mockResolvedValueOnce({ id: 'tx-deposit' });
+
     await service.create({
       userId: 'sender-1',
       recipient: 'recipient-2',
@@ -118,11 +151,35 @@ describe('TransactionService', () => {
     expect(queryRunner.commitTransaction).toHaveBeenCalledTimes(1);
     expect(queryRunner.rollbackTransaction).not.toHaveBeenCalled();
     expect(queryRunner.release).toHaveBeenCalledTimes(1);
+
+    expect(produceMock).toHaveBeenNthCalledWith(1, {
+      eventName: EventNameEnum.TransactionSaved,
+      data: {
+        userId: 'sender-1',
+        amount: '500',
+        transactionId: 'tx-withdraw',
+        transactionType: TransactionType.WITHDRAWAL,
+      },
+    });
+    expect(produceMock).toHaveBeenNthCalledWith(2, {
+      eventName: EventNameEnum.TransactionSaved,
+      data: {
+        userId: 'recipient-2',
+        amount: '500',
+        transactionId: 'tx-deposit',
+        transactionType: TransactionType.DEPOSIT,
+      },
+    });
+    expect(queryRunner.commitTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+      produceMock.mock.invocationCallOrder[0],
+    );
   });
 
-  it('rolls back and releases the query runner if the second transfer insert fails', async () => {
+  it('rolls back, releases query runner, and does not emit events if the second transfer insert fails', async () => {
     const dbError = new Error('insert failed');
-    createTransactionMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(dbError);
+    createTransactionMock
+      .mockResolvedValueOnce({ id: 'tx-withdraw' })
+      .mockRejectedValueOnce(dbError);
 
     await expect(
       service.createTransferTransaction({
@@ -136,6 +193,21 @@ describe('TransactionService', () => {
     expect(queryRunner.commitTransaction).not.toHaveBeenCalled();
     expect(queryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
     expect(queryRunner.release).toHaveBeenCalledTimes(1);
+    expect(produceMock).not.toHaveBeenCalled();
+  });
+
+  it('updates transaction status to COMPLETED or FAILED from BalanceChanged event', async () => {
+    await service.updateStatus({
+      transactionId: 'tx-1',
+      status: BalanceChangedStatus.COMPLETED,
+    });
+    expect(updateStatusMock).toHaveBeenCalledWith('tx-1', TransactionStatus.COMPLETED);
+
+    await service.updateStatus({
+      transactionId: 'tx-2',
+      status: BalanceChangedStatus.FAILED,
+    });
+    expect(updateStatusMock).toHaveBeenCalledWith('tx-2', TransactionStatus.FAILED);
   });
 
   it('returns TransactionDto when transaction is found', async () => {
