@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
+import { BalanceChangedStatus } from '@project-n/shared';
 import { TransactionKafkaController } from './transaction.kafka-controller.js';
 import { TransactionService } from './transaction.service.js';
-import { BalanceChangedStatus } from './transaction.types.js';
 
 describe('TransactionKafkaController', () => {
   let controller: TransactionKafkaController;

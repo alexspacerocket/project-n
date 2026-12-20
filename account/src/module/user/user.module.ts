@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { KafkaModule } from '../../config/kafka/kafka.module.js';
+import { KafkaModule } from '@project-n/shared';
 import { DatabaseModule } from '../database/database.module.js';
 import { UserEntity } from './entities/user.entity.js';
 import { UserController } from './user.controller.js';

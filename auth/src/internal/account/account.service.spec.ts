@@ -8,10 +8,12 @@ describe('InternalAccountService', () => {
   const accountUrl = 'http://localhost:9000/api/account';
   let service: InternalAccountService;
   let getMock: ReturnType<typeof vi.fn>;
+  let postMock: ReturnType<typeof vi.fn>;
   let getOrThrowMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     getMock = vi.fn();
+    postMock = vi.fn();
     getOrThrowMock = vi.fn().mockReturnValue(accountUrl);
 
     const moduleRef = await Test.createTestingModule({
@@ -23,7 +25,7 @@ describe('InternalAccountService', () => {
         },
         {
           provide: HttpService,
-          useValue: { axiosRef: { get: getMock } },
+          useValue: { axiosRef: { get: getMock, post: postMock } },
         },
       ],
     }).compile();
@@ -31,16 +33,14 @@ describe('InternalAccountService', () => {
     service = moduleRef.get(InternalAccountService);
   });
 
-  it('calls /user/verification and returns response data', async () => {
+  it('calls POST /user/verification with credentials in body and returns response data', async () => {
     const params = { login: 'petr_sidorov', password: 'secretPassword123' };
-    getMock.mockResolvedValue({ data: true });
+    postMock.mockResolvedValue({ data: true });
 
     const result = await service.verification(params);
 
     expect(getOrThrowMock).toHaveBeenCalledWith('ACCOUNT_URL');
-    expect(getMock).toHaveBeenCalledWith(`${accountUrl}/user/verification`, {
-      params,
-    });
+    expect(postMock).toHaveBeenCalledWith(`${accountUrl}/user/verification`, params);
     expect(result).toBe(true);
   });
 
@@ -54,8 +54,7 @@ describe('InternalAccountService', () => {
           login: 'petr_sidorov',
           firstName: 'Петр',
           lastName: 'Сидоров',
-          middleName: '',
-          password: '',
+          balance: '0',
         },
       ],
       total: 1,

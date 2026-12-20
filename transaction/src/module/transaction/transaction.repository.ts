@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { TransactionStatus } from '@project-n/shared';
 import type { DeepPartial, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { Repository } from 'typeorm';
 import { TransactionEntity } from './entities/transaction.entity.js';
-import type { FindTransactionParams, TransactionStatus } from './transaction.types.js';
+import type { FindTransactionParams } from './transaction.types.js';
 
 @Injectable()
 export class TransactionRepository {

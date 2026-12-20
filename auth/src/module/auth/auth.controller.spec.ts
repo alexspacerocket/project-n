@@ -1,10 +1,10 @@
 import { Test } from '@nestjs/testing';
 import { AuthController } from './auth.controller.js';
+import type { JwtTokens } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
-import type { JwtDto } from './dto/jwt.dto.js';
 
 describe('AuthController', () => {
-  const tokenPair: JwtDto = {
+  const tokenPair: JwtTokens = {
     access: 'access.jwt.token',
     refresh: 'refresh.jwt.token',
   };

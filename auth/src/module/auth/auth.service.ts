@@ -9,8 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import type { Cache } from 'cache-manager';
 import { InternalAccountService } from '../../internal/account/account.service.js';
-import type { JwtDto, RefreshJwtDto } from './dto/jwt.dto.js';
-import type { SignInDto } from './dto/sign-in.dto.js';
+import type { JwtTokens, RefreshJwtInput, SignInInput } from './auth.schemas.js';
 
 type JwtPayload = {
   userId: string;
@@ -24,9 +23,9 @@ export class AuthService {
     private readonly accountServiceInternal: InternalAccountService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
-  ) { }
+  ) {}
 
-  async login(params: SignInDto): Promise<JwtDto> {
+  async login(params: SignInInput): Promise<JwtTokens> {
     const isPasswordCorrect =
       await this.accountServiceInternal.verification(params);
 
@@ -56,7 +55,7 @@ export class AuthService {
     });
   }
 
-  async refreshToken(params: RefreshJwtDto): Promise<JwtDto> {
+  async refreshToken(params: RefreshJwtInput): Promise<JwtTokens> {
     let jwtPayload: JwtPayload;
     const algorithm =
       this.config.getOrThrow<NonNullable<JwtSignOptions['algorithm']>>(
@@ -86,7 +85,7 @@ export class AuthService {
     });
   }
 
-  private generateTokens(payload: JwtPayload): JwtDto {
+  private generateTokens(payload: JwtPayload): JwtTokens {
     const algorithm =
       this.config.getOrThrow<NonNullable<JwtSignOptions['algorithm']>>(
         'JWT_ALG',

@@ -1,8 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { CreateTransactionDto } from './dto/create-transaction.dto.js';
-import { GetTransactionsFilterDto } from './dto/get-transactions-filter.dto.js';
-import { TransactionDto } from './dto/transaction.dto.js';
+import {
+  type CreateTransactionInput,
+  createTransactionSchema,
+  type GetTransactionsFilterInput,
+  getTransactionsFilterSchema,
+  transactionIdParamSchema,
+  type TransactionResponse,
+} from './transaction.schemas.js';
 import { TransactionService } from './transaction.service.js';
 
 @ApiTags('transaction')
@@ -12,21 +17,23 @@ export class TransactionController {
 
   @Post()
   @ApiCreatedResponse({ description: 'Транзакция успешно создана' })
-  create(@Body() dto: CreateTransactionDto): Promise<void> {
-    return this.transactionService.create(dto);
+  create(@Body({ schema: createTransactionSchema }) body: CreateTransactionInput): Promise<void> {
+    return this.transactionService.create(body);
   }
 
   @Get()
   @ApiOkResponse({ description: 'Список транзакций с общим количеством' })
   getTransactions(
-    @Query() query: GetTransactionsFilterDto,
-  ): Promise<{ items: TransactionDto[]; total: number }> {
+    @Query({ schema: getTransactionsFilterSchema }) query: GetTransactionsFilterInput,
+  ): Promise<{ items: TransactionResponse[]; total: number }> {
     return this.transactionService.getTransactions(query);
   }
 
   @Get(':id')
-  @ApiOkResponse({ type: TransactionDto })
-  getOne(@Param('id', ParseUUIDPipe) id: string): Promise<TransactionDto> {
+  @ApiOkResponse({ description: 'Данные транзакции' })
+  getOne(
+    @Param('id', { schema: transactionIdParamSchema }) id: string,
+  ): Promise<TransactionResponse> {
     return this.transactionService.getTransaction(id);
   }
 }

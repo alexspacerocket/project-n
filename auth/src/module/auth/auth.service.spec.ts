@@ -22,8 +22,7 @@ describe('AuthService', () => {
     login: 'petr_sidorov',
     firstName: 'Петр',
     lastName: 'Сидоров',
-    middleName: '',
-    password: '',
+    balance: '0',
   };
 
   let service: AuthService;

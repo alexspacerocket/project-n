@@ -15,15 +15,15 @@ http:
       value: '0'
       type: query
       description: Number of users to skip
-    - name: userIds[]
+    - name: userIds
       value: '{{userId}}'
       type: query
-      description: Filter users by UUID array
+      description: Filter users by UUID (repeatable)
       disabled: true
-    - name: phones[]
+    - name: phones
       value: '9001001234'
       type: query
-      description: Filter users by phone array
+      description: Filter users by phone (repeatable)
       disabled: true
     - name: login
       value: petr_sidorov

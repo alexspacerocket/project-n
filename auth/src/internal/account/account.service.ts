@@ -16,7 +16,7 @@ export class InternalAccountService {
 
   async verification(params: VerificationParams): Promise<boolean> {
     const url = `${this.config.getOrThrow<string>('ACCOUNT_URL')}/user/verification`;
-    const res = await this.httpService.axiosRef.get<boolean>(url, { params });
+    const res = await this.httpService.axiosRef.post<boolean>(url, params);
 
     return res.data;
   }

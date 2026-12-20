@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export enum Environment {
   Local = 'local',
   Development = 'development',
@@ -5,3 +7,5 @@ export enum Environment {
   Preprod = 'preprod',
   Production = 'production',
 }
+
+export const environmentSchema = z.enum(Environment);

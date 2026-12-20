@@ -2,12 +2,29 @@ import * as crypto from 'node:crypto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import {
+  BalanceChangedStatus,
+  EventNameEnum,
+  KafkaService,
+  TransactionType,
+} from '@project-n/shared';
 import * as argon from 'argon2';
-import { KafkaService } from '../../config/kafka/kafka.service.js';
 import type { UserEntity } from './entities/user.entity.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
-import { BalanceChangedStatus, EventNameEnum, TransactionType } from './user.types.js';
+
+const makeUser = (overrides: Partial<UserEntity> = {}): UserEntity => ({
+  userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
+  phone: '9001001234',
+  login: 'petr_sidorov',
+  firstName: 'Петр',
+  lastName: 'Сидоров',
+  passwordHash: 'hash',
+  passwordSalt: 'salt',
+  balance: '1000',
+  isDeleted: false,
+  ...overrides,
+});
 
 describe('UserService', () => {
   let service: UserService;
@@ -59,17 +76,7 @@ describe('UserService', () => {
     const password = 'secretPassword123';
     const salt = crypto.randomBytes(32);
     const passwordHash = await argon.hash(password, { salt });
-    const user: UserEntity = {
-      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
-      phone: '9001001234',
-      login: 'petr_sidorov',
-      firstName: 'Петр',
-      lastName: 'Сидоров',
-      passwordHash,
-      passwordSalt: salt.toString('hex'),
-      balance: '0',
-      isDeleted: false,
-    };
+    const user = makeUser({ passwordHash, passwordSalt: salt.toString('hex') });
     userRepository.findByLogin.mockResolvedValue(user);
 
     const result = await service.verification({
@@ -84,17 +91,7 @@ describe('UserService', () => {
   it('returns false when password does not match stored hash', async () => {
     const salt = crypto.randomBytes(32);
     const passwordHash = await argon.hash('secretPassword123', { salt });
-    const user: UserEntity = {
-      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
-      phone: '9001001234',
-      login: 'petr_sidorov',
-      firstName: 'Петр',
-      lastName: 'Сидоров',
-      passwordHash,
-      passwordSalt: salt.toString('hex'),
-      balance: '0',
-      isDeleted: false,
-    };
+    const user = makeUser({ passwordHash, passwordSalt: salt.toString('hex') });
     userRepository.findByLogin.mockResolvedValue(user);
 
     const result = await service.verification({
@@ -117,18 +114,34 @@ describe('UserService', () => {
     ).rejects.toThrow(new NotFoundException('User not found'));
   });
 
+  it('findOne returns sanitized UserResponse without passwordHash or passwordSalt', async () => {
+    const user = makeUser();
+    userRepository.findById.mockResolvedValue(user);
+
+    const result = await service.findOne(user.userId);
+
+    expect(result).toEqual({
+      userId: user.userId,
+      phone: user.phone,
+      login: user.login,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      balance: user.balance,
+    });
+    expect(result).not.toHaveProperty('passwordHash');
+    expect(result).not.toHaveProperty('passwordSalt');
+  });
+
+  it('findOne throws NotFoundException when user is missing', async () => {
+    userRepository.findById.mockResolvedValue(null);
+
+    await expect(service.findOne('missing-id')).rejects.toThrow(
+      new NotFoundException('User not found'),
+    );
+  });
+
   it('remove deletes login from Redis before deleting user from database', async () => {
-    const user: UserEntity = {
-      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
-      phone: '9001001234',
-      login: 'petr_sidorov',
-      firstName: 'Петр',
-      lastName: 'Сидоров',
-      passwordHash: 'hash',
-      passwordSalt: 'salt',
-      balance: '0',
-      isDeleted: false,
-    };
+    const user = makeUser({ balance: '0' });
     userRepository.findById.mockResolvedValue(user);
 
     await service.remove(user.userId);
@@ -153,17 +166,7 @@ describe('UserService', () => {
   });
 
   describe('changeBalance', () => {
-    const activeUser: UserEntity = {
-      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
-      phone: '9001001234',
-      login: 'petr_sidorov',
-      firstName: 'Петр',
-      lastName: 'Сидоров',
-      passwordHash: 'hash',
-      passwordSalt: 'salt',
-      balance: '1000',
-      isDeleted: false,
-    };
+    const activeUser = makeUser({ balance: '1000' });
 
     it('adds amount using exact integer arithmetic on DEPOSIT', async () => {
       userRepository.findById.mockResolvedValue(activeUser);
@@ -219,7 +222,7 @@ describe('UserService', () => {
         }),
       ).rejects.toThrow(new NotFoundException('User not found'));
 
-      userRepository.findById.mockResolvedValueOnce({ ...activeUser, isDeleted: true });
+      userRepository.findById.mockResolvedValueOnce(makeUser({ isDeleted: true }));
       await expect(
         service.changeBalance({
           userId: activeUser.userId,
@@ -231,32 +234,25 @@ describe('UserService', () => {
       expect(userRepository.changeBalance).not.toHaveBeenCalled();
     });
 
-    it.each(['0', '-10', 'abc'])('throws BadRequestException for invalid amount %s', async (amount) => {
-      await expect(
-        service.changeBalance({
-          userId: activeUser.userId,
-          amount,
-          transactionType: TransactionType.DEPOSIT,
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it.each(['0', '-10', 'abc'])(
+      'throws BadRequestException for invalid amount %s',
+      async (amount) => {
+        await expect(
+          service.changeBalance({
+            userId: activeUser.userId,
+            amount,
+            transactionType: TransactionType.DEPOSIT,
+          }),
+        ).rejects.toThrow(BadRequestException);
 
-      expect(userRepository.findById).not.toHaveBeenCalled();
-      expect(userRepository.changeBalance).not.toHaveBeenCalled();
-    });
+        expect(userRepository.findById).not.toHaveBeenCalled();
+        expect(userRepository.changeBalance).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('handleTransactionSaved', () => {
-    const activeUser: UserEntity = {
-      userId: '518f7913-3668-4c0a-c0f1-c742e251acaf',
-      phone: '9001001234',
-      login: 'petr_sidorov',
-      firstName: 'Петр',
-      lastName: 'Сидоров',
-      passwordHash: 'hash',
-      passwordSalt: 'salt',
-      balance: '1000',
-      isDeleted: false,
-    };
+    const activeUser = makeUser({ balance: '1000' });
 
     it('emits BalanceChanged COMPLETED when balance update succeeds', async () => {
       userRepository.findById.mockResolvedValue(activeUser);

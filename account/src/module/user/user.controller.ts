@@ -9,55 +9,66 @@ import {
   Patch,
   Post,
   Query,
-  UsePipes,
-  ValidationPipe,
 } from '@nestjs/common';
-import { ChangeBalanceDto } from './dto/change-balance.dto.js';
-import { CreateUserDto } from './dto/create-user.dto.js';
-import GetUserFilterDto from './dto/get-users-filter.dto.js';
-import { SignInDto } from './dto/sign-in.dto.js';
-import { UpdateUserDto } from './dto/update-user.dto.js';
-import type { UserDto } from './dto/user.dto.js';
+import {
+  type ChangeBalanceInput,
+  changeBalanceSchema,
+  type CreateUserInput,
+  createUserSchema,
+  type GetUsersFilterInput,
+  getUsersFilterSchema,
+  type SignInInput,
+  signInSchema,
+  type UpdateUserInput,
+  updateUserSchema,
+  userIdParamSchema,
+  type UserResponse,
+} from './user.schemas.js';
 import { UserService } from './user.service.js';
 
 @Controller('user')
 export class UserController {
-  constructor(private readonly userService: UserService) { }
+  constructor(private readonly userService: UserService) {}
 
   @Post()
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.userService.create(createUserDto);
+  create(@Body({ schema: createUserSchema }) body: CreateUserInput) {
+    return this.userService.create(body);
   }
 
   @Post('/balance')
   @HttpCode(HttpStatus.OK)
-  @UsePipes(new ValidationPipe({ whitelist: true }))
-  balance(@Body() body: ChangeBalanceDto): Promise<void> {
+  balance(@Body({ schema: changeBalanceSchema }) body: ChangeBalanceInput): Promise<void> {
     return this.userService.changeBalance(body);
   }
 
   @Get()
-  findAll(@Query() getUserFilterDto: GetUserFilterDto): Promise<{ items: UserDto[]; total: number }> {
-    return this.userService.findAll(getUserFilterDto);
+  findAll(
+    @Query({ schema: getUsersFilterSchema }) query: GetUsersFilterInput,
+  ): Promise<{ items: UserResponse[]; total: number }> {
+    return this.userService.findAll(query);
   }
 
-  @Get('/verification')
-  verification(@Query() dto: SignInDto): Promise<boolean> {
-    return this.userService.verification(dto);
+  @Post('/verification')
+  @HttpCode(HttpStatus.OK)
+  verification(@Body({ schema: signInSchema }) body: SignInInput): Promise<boolean> {
+    return this.userService.verification(body);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', { schema: userIdParamSchema }) id: string): Promise<UserResponse> {
     return this.userService.findOne(id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.userService.update(id, updateUserDto);
+  update(
+    @Param('id', { schema: userIdParamSchema }) id: string,
+    @Body({ schema: updateUserSchema }) body: UpdateUserInput,
+  ) {
+    return this.userService.update(id, body);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
+  remove(@Param('id', { schema: userIdParamSchema }) id: string) {
     return this.userService.remove(id);
   }
 }

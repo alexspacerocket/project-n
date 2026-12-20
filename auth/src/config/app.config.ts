@@ -1,49 +1,22 @@
-import { IsEnum, IsString } from 'class-validator';
-import { Environment } from './types/configurations.enums.js';
+import { Environment, environmentSchema } from '@project-n/shared';
+import { z } from 'zod';
 
-export class ApplicationConfig {
-  @IsEnum(Environment, { always: true })
-  NODE_ENV: Environment;
+export const authEnvSchema = z.object({
+  NODE_ENV: environmentSchema.default(Environment.Local),
+  SERVICE_NAME: z.string().min(1),
+  HTTP_HOST: z.string().min(1),
+  HTTP_PORT: z.coerce.number().int().positive(),
+  HTTP_PREFIX: z.string().min(1),
+  HTTP_VERSION: z.string().min(1),
+  ACCOUNT_URL: z.url(),
+  JWT_ALG: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(1),
+  JWT_ACCESS_EXP: z.string().min(1),
+  JWT_REFRESH_SECRET: z.string().min(1),
+  JWT_REFRESH_EXP: z.string().min(1),
+  REDIS_HOST: z.string().min(1),
+  REDIS_PORT: z.coerce.number().int().positive(),
+  REDIS_PASSWORD: z.string().min(1),
+});
 
-  @IsString({ always: true })
-  SERVICE_NAME: string;
-
-  @IsString({ always: true })
-  HTTP_HOST: string;
-
-  @IsString({ always: true })
-  HTTP_PORT: string;
-
-  @IsString({ always: true })
-  HTTP_PREFIX: string;
-
-  @IsString({ always: true })
-  HTTP_VERSION: string;
-
-  @IsString({ always: true })
-  ACCOUNT_URL: string;
-
-  @IsString({ always: true })
-  JWT_ALG: string;
-
-  @IsString({ always: true })
-  JWT_ACCESS_SECRET: string;
-
-  @IsString({ always: true })
-  JWT_ACCESS_EXP: string;
-
-  @IsString({ always: true })
-  JWT_REFRESH_SECRET: string;
-
-  @IsString({ always: true })
-  JWT_REFRESH_EXP: string;
-
-  @IsString({ always: true })
-  REDIS_HOST: string;
-
-  @IsString({ always: true })
-  REDIS_PORT: string;
-
-  @IsString({ always: true })
-  REDIS_PASSWORD: string;
-}
+export type AuthEnv = z.infer<typeof authEnvSchema>;

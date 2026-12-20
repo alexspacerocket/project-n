@@ -1,6 +1,6 @@
+import { TransactionStatus, TransactionType } from '@project-n/shared';
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { AbstractEntity } from '../../database/abstract.entity.js';
-import { TransactionStatus, TransactionType } from '../transaction.types.js';
 
 @Entity({
   name: 'transaction',

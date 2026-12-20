@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
+import { TransactionType } from '@project-n/shared';
 import { UserKafkaController } from './user.kafka-controller.js';
 import { UserService } from './user.service.js';
-import { TransactionType } from './user.types.js';
 
 describe('UserKafkaController', () => {
   let controller: UserKafkaController;

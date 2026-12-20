@@ -1,20 +1,24 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { KafkaService } from '../../config/kafka/kafka.service.js';
-import type { CreateTransactionDto } from './dto/create-transaction.dto.js';
-import type { GetTransactionsFilterDto } from './dto/get-transactions-filter.dto.js';
-import { TransactionDto } from './dto/transaction.dto.js';
-import type { TransactionEntity } from './entities/transaction.entity.js';
-import { TransactionRepository } from './transaction.repository.js';
 import {
   BalanceChangedStatus,
   type EventBalanceChangedData,
   EventNameEnum,
   type EventTransactionSavedData,
+  KafkaService,
+  toStringArray,
   TransactionStatus,
   TransactionType,
-} from './transaction.types.js';
+} from '@project-n/shared';
+import { DataSource } from 'typeorm';
+import type { TransactionEntity } from './entities/transaction.entity.js';
+import { TransactionRepository } from './transaction.repository.js';
+import {
+  type CreateTransactionInput,
+  type GetTransactionsFilterInput,
+  toTransactionResponse,
+  type TransactionResponse,
+} from './transaction.schemas.js';
 
 @Injectable()
 export class TransactionService {
@@ -24,7 +28,7 @@ export class TransactionService {
     private readonly kafkaService: KafkaService,
   ) {}
 
-  async create(params: CreateTransactionDto): Promise<void> {
+  async create(params: CreateTransactionInput): Promise<void> {
     const { userId, amount, transactionType, recipient } = params;
 
     if (transactionType === TransactionType.TRANSFER) {
@@ -53,7 +57,7 @@ export class TransactionService {
     });
   }
 
-  async createTransferTransaction(params: CreateTransactionDto): Promise<void> {
+  async createTransferTransaction(params: CreateTransactionInput): Promise<void> {
     const { userId, amount, transactionType, recipient } = params;
     const queryRunner = this.dataSource.createQueryRunner();
     let transactionWithdrawal: TransactionEntity;
@@ -119,21 +123,29 @@ export class TransactionService {
     await this.transactionRepository.updateStatus(transactionId, transactionStatus);
   }
 
-  async getTransaction(id: string): Promise<TransactionDto> {
+  async getTransaction(id: string): Promise<TransactionResponse> {
     const transaction = await this.transactionRepository.findById(id);
     if (!transaction) {
       throw new NotFoundException('Transaction not found');
     }
 
-    return new TransactionDto(transaction);
+    return toTransactionResponse(transaction);
   }
 
   async getTransactions(
-    params: GetTransactionsFilterDto,
-  ): Promise<{ items: TransactionDto[]; total: number }> {
-    const { items, total } = await this.transactionRepository.findAndCount(params);
+    params: GetTransactionsFilterInput,
+  ): Promise<{ items: TransactionResponse[]; total: number }> {
+    const { items, total } = await this.transactionRepository.findAndCount({
+      ids: toStringArray(params.ids),
+      userIds: toStringArray(params.userIds),
+      amounts: toStringArray(params.amounts),
+      type: params.type,
+      status: params.status,
+      take: params.take,
+      skip: params.skip,
+    });
     return {
-      items: items.map((item) => new TransactionDto(item)),
+      items: items.map(toTransactionResponse),
       total,
     };
   }

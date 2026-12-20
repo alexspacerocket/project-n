@@ -7,23 +7,27 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import * as argon from 'argon2';
-import type { Cache } from 'cache-manager';
-import { KafkaService } from '../../config/kafka/kafka.service.js';
-import type { ChangeBalanceDto } from './dto/change-balance.dto.js';
-import { CreateUserDto } from './dto/create-user.dto.js';
-import GetUserFilterDto from './dto/get-users-filter.dto.js';
-import { SignInDto } from './dto/sign-in.dto.js';
-import { UpdateUserDto } from './dto/update-user.dto.js';
-import { UserDto } from './dto/user.dto.js';
-import { UserRepository } from './user.repository.js';
 import {
   BalanceChangedStatus,
   type EventBalanceChangedData,
   EventNameEnum,
   type EventTransactionSavedData,
+  KafkaService,
+  toStringArray,
   TransactionType,
-} from './user.types.js';
+} from '@project-n/shared';
+import * as argon from 'argon2';
+import type { Cache } from 'cache-manager';
+import { UserRepository } from './user.repository.js';
+import {
+  type ChangeBalanceInput,
+  type CreateUserInput,
+  type GetUsersFilterInput,
+  type SignInInput,
+  toUserResponse,
+  type UpdateUserInput,
+  type UserResponse,
+} from './user.schemas.js';
 
 @Injectable()
 export class UserService {
@@ -33,7 +37,7 @@ export class UserService {
     private readonly kafkaService: KafkaService,
   ) {}
 
-  async create(user: CreateUserDto): Promise<void> {
+  async create(user: CreateUserInput): Promise<void> {
     const userExist = await this.userRepository.checkExistUser({
       phone: user.phone,
       login: user.login,
@@ -47,13 +51,16 @@ export class UserService {
     const hash = await argon.hash(user.password, { salt });
 
     await this.userRepository.createUser({
+      phone: user.phone,
+      login: user.login,
+      firstName: user.firstName,
+      lastName: user.lastName,
       passwordHash: hash,
       passwordSalt: salt.toString('hex'),
-      ...user,
     });
   }
 
-  async changeBalance(params: ChangeBalanceDto): Promise<void> {
+  async changeBalance(params: ChangeBalanceInput): Promise<void> {
     const { userId, amount, transactionType } = params;
 
     if (!/^\d+$/.test(amount) || BigInt(amount) <= 0n) {
@@ -110,7 +117,7 @@ export class UserService {
     }
   }
 
-  async verification({ login, password }: SignInDto): Promise<boolean> {
+  async verification({ login, password }: SignInInput): Promise<boolean> {
     const user = await this.userRepository.findByLogin(login);
     if (!user) {
       throw new NotFoundException('User not found');
@@ -119,21 +126,31 @@ export class UserService {
     return argon.verify(user.passwordHash, password);
   }
 
-  async findAll(getUserFilterDto: GetUserFilterDto): Promise<{
-    items: UserDto[];
+  async findAll(filter: GetUsersFilterInput): Promise<{
+    items: UserResponse[];
     total: number;
   }> {
-    const { items: users, total } = await this.userRepository.findAndCount(getUserFilterDto);
-    const dtos = users.map((user) => new UserDto(user));
-    return { items: dtos, total };
+    const { items: users, total } = await this.userRepository.findAndCount({
+      userIds: toStringArray(filter.userIds),
+      phones: toStringArray(filter.phones),
+      login: filter.login,
+      take: filter.take,
+      skip: filter.skip,
+    });
+    return { items: users.map(toUserResponse), total };
   }
 
-  findOne(id: string) {
-    return this.userRepository.findById(id);
+  async findOne(id: string): Promise<UserResponse> {
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return toUserResponse(user);
   }
 
-  update(id: string, updateUserDto: UpdateUserDto) {
-    return this.userRepository.updateUser({ userId: id, ...updateUserDto });
+  update(id: string, data: UpdateUserInput) {
+    return this.userRepository.updateUser({ userId: id, ...data });
   }
 
   async remove(id: string): Promise<void> {

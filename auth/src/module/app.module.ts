@@ -3,6 +3,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
+import { authEnvSchema } from '../config/app.config.js';
 import { InternalAccountModule } from '../internal/account/account.module.js';
 import { AuthModule } from './auth/auth.module.js';
 
@@ -18,8 +19,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'auth',
     }),
-    // Loads .env variables and makes ConfigService globally available across modules
-    ConfigModule.forRoot({ isGlobal: true }),
+    // Loads .env variables, validates them at startup, and exposes ConfigService globally
+    ConfigModule.forRoot({ isGlobal: true, validationSchema: authEnvSchema }),
     CacheModule.registerAsync({
       isGlobal: true,
       inject: [ConfigService],

@@ -4,17 +4,18 @@ info:
   seq: 6
 
 http:
-  method: GET
-  url: '{{baseUrl}}/user/verification?login=petr_sidorov&password=secretPassword123'
-  params:
-    - name: login
-      value: petr_sidorov
-      type: query
-      description: User login
-    - name: password
-      value: secretPassword123
-      type: query
-      description: User password to verify
+  method: POST
+  url: '{{baseUrl}}/user/verification'
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "login": "petr_sidorov",
+        "password": "secretPassword123"
+      }
   auth: inherit
 
 settings:
@@ -24,4 +25,4 @@ settings:
   maxRedirects: 5
   forwardAuthorizationHeader: false
 
-docs: Verify user login and password (returns true/false or 404 if user not found)
+docs: Verify user login and password via POST body (returns 200 true/false or 404 if user not found)

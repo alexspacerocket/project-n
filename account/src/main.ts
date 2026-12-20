@@ -1,8 +1,9 @@
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { MicroserviceOptions } from '@nestjs/microservices';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { kafkaOptionsFactory } from './config/kafka/kafka.config.js';
+import { kafkaOptionsFactory } from '@project-n/shared';
 import { AppModule, ObserveInstrument } from './module/app.module.js';
 
 async function bootstrap() {
@@ -12,15 +13,16 @@ async function bootstrap() {
   // Gracefully close active connections (DB, Observe) on process shutdown (SIGTERM/SIGINT)
   app.enableShutdownHooks();
 
-  // Retrieve ConfigService from the DI container to read .env settings
+  // Retrieve ConfigService from the DI container to read validated .env settings
   const config = app.get(ConfigService);
   const prefix = config.getOrThrow<string>('HTTP_PREFIX');
   const host = config.getOrThrow<string>('HTTP_HOST');
-  const port = config.getOrThrow<string>('HTTP_PORT');
+  const port = config.getOrThrow<number>('HTTP_PORT');
   const serviceName = config.getOrThrow<string>('SERVICE_NAME');
 
   // Global URL prefix for all microservice controllers (e.g., /api/account)
   app.setGlobalPrefix(prefix);
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   // Connect Kafka transport for listening to Saga events
   app.connectMicroservice<MicroserviceOptions>(kafkaOptionsFactory(config));

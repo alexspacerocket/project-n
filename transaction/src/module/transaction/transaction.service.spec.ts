@@ -1,17 +1,16 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
-import { KafkaService } from '../../config/kafka/kafka.service.js';
-import { TransactionDto } from './dto/transaction.dto.js';
-import type { TransactionEntity } from './entities/transaction.entity.js';
-import { TransactionRepository } from './transaction.repository.js';
-import { TransactionService } from './transaction.service.js';
 import {
   BalanceChangedStatus,
   EventNameEnum,
+  KafkaService,
   TransactionStatus,
   TransactionType,
-} from './transaction.types.js';
+} from '@project-n/shared';
+import type { TransactionEntity } from './entities/transaction.entity.js';
+import { TransactionRepository } from './transaction.repository.js';
+import { TransactionService } from './transaction.service.js';
 
 describe('TransactionService', () => {
   let service: TransactionService;
@@ -210,7 +209,7 @@ describe('TransactionService', () => {
     expect(updateStatusMock).toHaveBeenCalledWith('tx-2', TransactionStatus.FAILED);
   });
 
-  it('returns TransactionDto when transaction is found', async () => {
+  it('returns TransactionResponse when transaction is found', async () => {
     const entity: TransactionEntity = {
       id: 'tx-1',
       userId: 'user-1',
@@ -224,7 +223,6 @@ describe('TransactionService', () => {
 
     const result = await service.getTransaction('tx-1');
 
-    expect(result).toBeInstanceOf(TransactionDto);
     expect(result).toEqual(entity);
   });
 
@@ -234,7 +232,7 @@ describe('TransactionService', () => {
     await expect(service.getTransaction('missing')).rejects.toThrow(NotFoundException);
   });
 
-  it('returns mapped items and total from getTransactions', async () => {
+  it('normalizes single query filter values and returns mapped items and total from getTransactions', async () => {
     const entity: TransactionEntity = {
       id: 'tx-1',
       userId: 'user-1',
@@ -246,10 +244,18 @@ describe('TransactionService', () => {
     };
     findAndCountMock.mockResolvedValue({ items: [entity], total: 1 });
 
-    const result = await service.getTransactions({ userIds: ['user-1'] });
+    const result = await service.getTransactions({ userIds: 'user-1' });
 
+    expect(findAndCountMock).toHaveBeenCalledWith({
+      ids: undefined,
+      userIds: ['user-1'],
+      amounts: undefined,
+      type: undefined,
+      status: undefined,
+      take: undefined,
+      skip: undefined,
+    });
     expect(result.total).toBe(1);
-    expect(result.items[0]).toBeInstanceOf(TransactionDto);
     expect(result.items[0]).toEqual(entity);
   });
 });

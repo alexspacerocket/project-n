@@ -28,12 +28,11 @@ cp auth/.env.example auth/.env
 cp transaction/.env.example transaction/.env
 ```
 
-2. Установите зависимости для всех сервисов (из корня репозитория):
+2. Установите зависимости и соберите общий пакет `@project-n/shared` (из корня репозитория):
 
 ```bash
-pnpm --dir account install
-pnpm --dir auth install
-pnpm --dir transaction install
+pnpm install
+pnpm run build:shared
 ```
 
 ## Запуск инфраструктуры (Docker Compose)
@@ -125,16 +124,17 @@ pnpm --dir transaction run migration:revert
 
 ## Проверка и тестирование
 
-```bash
-# Юнит-тесты
-pnpm --dir account run test
-pnpm --dir auth run test
-pnpm --dir transaction run test
+Из корня репозитория (через `pnpm`-workspace):
 
-# Линтер
-pnpm --dir account run lint
-pnpm --dir auth run lint
-pnpm --dir transaction run lint
+```bash
+# Сборка (@project-n/shared + все микросервисы)
+pnpm run build
+
+# Юнит-тесты во всех сервисах
+pnpm run test
+
+# Линтер во всех сервисах
+pnpm run lint
 ```
 
 Для ручной проверки эндпоинтов в репозитории есть коллекция Bruno в папке `bruno_collection/`.

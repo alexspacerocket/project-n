@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
+import { TransactionStatus, TransactionType } from '@project-n/shared';
 import { TransactionController } from './transaction.controller.js';
 import { TransactionService } from './transaction.service.js';
-import { TransactionStatus, TransactionType } from './transaction.types.js';
 
 describe('TransactionController', () => {
   let controller: TransactionController;

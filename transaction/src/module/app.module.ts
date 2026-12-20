@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
-import { KafkaModule } from '../config/kafka/kafka.module.js';
+import { KafkaModule } from '@project-n/shared';
+import { transactionEnvSchema } from '../config/app.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { TransactionModule } from './transaction/transaction.module.js';
 
@@ -17,8 +18,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'transaction',
     }),
-    // Loads .env variables and makes ConfigService globally available across modules
-    ConfigModule.forRoot({ isGlobal: true }),
+    // Loads .env variables, validates them at startup, and exposes ConfigService globally
+    ConfigModule.forRoot({ isGlobal: true, validationSchema: transactionEnvSchema }),
     // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
     DatabaseModule,
     KafkaModule,

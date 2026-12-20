@@ -1,3 +1,4 @@
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -10,15 +11,16 @@ async function bootstrap() {
   // Gracefully close active connections on process shutdown (SIGTERM/SIGINT)
   app.enableShutdownHooks();
 
-  // Retrieve ConfigService from the DI container to read .env settings
+  // Retrieve ConfigService from the DI container to read validated .env settings
   const config = app.get(ConfigService);
   const prefix = config.getOrThrow<string>('HTTP_PREFIX');
   const host = config.getOrThrow<string>('HTTP_HOST');
-  const port = config.getOrThrow<string>('HTTP_PORT');
+  const port = config.getOrThrow<number>('HTTP_PORT');
   const serviceName = config.getOrThrow<string>('SERVICE_NAME');
 
   // Global URL prefix for all microservice controllers (e.g., /api/auth)
   app.setGlobalPrefix(prefix);
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   // Define OpenAPI specification metadata for Swagger UI
   const configSwagger = new DocumentBuilder()

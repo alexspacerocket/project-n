@@ -1,7 +1,7 @@
+import { TransactionStatus, TransactionType } from '@project-n/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { TransactionEntity } from './entities/transaction.entity.js';
 import { TransactionRepository } from './transaction.repository.js';
-import { TransactionStatus, TransactionType } from './transaction.types.js';
 
 describe('TransactionRepository', () => {
   let andWhereMock: ReturnType<typeof vi.fn>;

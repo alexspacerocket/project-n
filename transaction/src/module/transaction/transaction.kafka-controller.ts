@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common';
 import { EventPattern, Payload } from '@nestjs/microservices';
+import { type EventBalanceChangedData, EventNameEnum } from '@project-n/shared';
 import { TransactionService } from './transaction.service.js';
-import { type EventBalanceChangedData, EventNameEnum } from './transaction.types.js';
 
 @Controller()
 export class TransactionKafkaController {
