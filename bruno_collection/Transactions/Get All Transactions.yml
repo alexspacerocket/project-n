@@ -6,6 +6,9 @@ info:
 http:
   method: GET
   url: '{{transactionBaseUrl}}?take=20&skip=0'
+  headers:
+    - name: Authorization
+      value: 'Bearer {{accessToken}}'
   params:
     - name: take
       value: '20'

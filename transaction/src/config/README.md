@@ -17,3 +17,4 @@
 | `KAFKA_CLIENT_ID` | Идентификатор клиента Kafka | `transaction` |
 | `KAFKA_CONSUMER_GROUP_ID` | Группа консьюмера Kafka | `transaction-consumer` |
 | `KAFKA_CLIENT_BROKERS` | Список брокеров Kafka (через запятую) | `localhost:29092` |
+| `JWT_ACCESS_SECRET` | Секрет для проверки access JWT (HS256, ≥32 байт) | — |

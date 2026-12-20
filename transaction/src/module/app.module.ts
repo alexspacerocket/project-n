@@ -1,5 +1,7 @@
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
 import { KafkaModule } from '@project-n/shared';
 import { transactionEnvSchema } from '../config/app.config.js';
@@ -20,7 +22,18 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     // Loads .env variables, validates them at startup, and exposes ConfigService globally
     ConfigModule.forRoot({ isGlobal: true, validationSchema: transactionEnvSchema }),
-    // Connects TypeORM to PostgreSQL (options are resolved via ConfigService)
+    // AuthenticationModule MUST be imported before AuthorizationModule (guard execution order)
+    AuthenticationModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        accessToken: {
+          key: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        },
+        refreshToken: false,
+      }),
+    }),
+    AuthorizationModule.forRoot(),
     DatabaseModule,
     KafkaModule,
     TransactionModule,

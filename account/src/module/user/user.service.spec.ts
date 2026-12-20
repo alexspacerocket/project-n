@@ -1,4 +1,4 @@
-import * as crypto from 'node:crypto';
+import { PasswordHasher } from '@nestjs/authentication';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -8,7 +8,6 @@ import {
   KafkaService,
   TransactionType,
 } from '@project-n/shared';
-import * as argon from 'argon2';
 import type { UserRecord } from '../database/schema.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
@@ -20,7 +19,7 @@ const makeUser = (overrides: Partial<UserRecord> = {}): UserRecord => ({
   firstName: 'Петр',
   lastName: 'Сидоров',
   passwordHash: 'hash',
-  passwordSalt: 'salt',
+  passwordSalt: '',
   balance: 1000n,
   isDeleted: false,
   createdAt: new Date('2026-12-20T12:00:00.000Z'),
@@ -30,6 +29,7 @@ const makeUser = (overrides: Partial<UserRecord> = {}): UserRecord => ({
 
 describe('UserService', () => {
   let service: UserService;
+  let passwordHasher: PasswordHasher;
   let cacheManager: { del: ReturnType<typeof vi.fn> };
   let kafkaService: { produce: ReturnType<typeof vi.fn> };
   let userRepository: {
@@ -41,6 +41,7 @@ describe('UserService', () => {
   };
 
   beforeEach(async () => {
+    passwordHasher = new PasswordHasher({ logN: 10 });
     cacheManager = {
       del: vi.fn().mockResolvedValue(true),
     };
@@ -58,18 +59,10 @@ describe('UserService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         UserService,
-        {
-          provide: CACHE_MANAGER,
-          useValue: cacheManager,
-        },
-        {
-          provide: UserRepository,
-          useValue: userRepository,
-        },
-        {
-          provide: KafkaService,
-          useValue: kafkaService,
-        },
+        { provide: CACHE_MANAGER, useValue: cacheManager },
+        { provide: UserRepository, useValue: userRepository },
+        { provide: KafkaService, useValue: kafkaService },
+        { provide: PasswordHasher, useValue: passwordHasher },
       ],
     }).compile();
 
@@ -78,9 +71,8 @@ describe('UserService', () => {
 
   it('returns true when password matches stored hash', async () => {
     const password = 'secretPassword123';
-    const salt = crypto.randomBytes(32);
-    const passwordHash = await argon.hash(password, { salt });
-    const user = makeUser({ passwordHash, passwordSalt: salt.toString('hex') });
+    const passwordHash = await passwordHasher.hash(password);
+    const user = makeUser({ passwordHash });
     userRepository.findByLogin.mockResolvedValue(user);
 
     const result = await service.verification({ login: user.login, password });
@@ -90,9 +82,8 @@ describe('UserService', () => {
   });
 
   it('returns false when password does not match stored hash', async () => {
-    const salt = crypto.randomBytes(32);
-    const passwordHash = await argon.hash('secretPassword123', { salt });
-    const user = makeUser({ passwordHash, passwordSalt: salt.toString('hex') });
+    const passwordHash = await passwordHasher.hash('secretPassword123');
+    const user = makeUser({ passwordHash });
     userRepository.findByLogin.mockResolvedValue(user);
 
     const result = await service.verification({ login: user.login, password: 'wrongPassword' });
@@ -100,12 +91,17 @@ describe('UserService', () => {
     expect(result).toBe(false);
   });
 
-  it('throws NotFoundException when user does not exist on verification', async () => {
+  it('returns false timing-safely when user does not exist on verification', async () => {
+    const verifySpy = vi.spyOn(passwordHasher, 'verify');
     userRepository.findByLogin.mockResolvedValue(null);
 
-    await expect(
-      service.verification({ login: 'missing_user', password: 'secretPassword123' }),
-    ).rejects.toThrow(new NotFoundException('User not found'));
+    const result = await service.verification({
+      login: 'missing_user',
+      password: 'secretPassword123',
+    });
+
+    expect(verifySpy).toHaveBeenCalledWith('secretPassword123', undefined);
+    expect(result).toBe(false);
   });
 
   it('findOne returns sanitized UserResponse with string balance and no secrets', async () => {

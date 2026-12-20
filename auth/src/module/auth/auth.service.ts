@@ -1,3 +1,4 @@
+import { TokenService } from '@nestjs/authentication';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   Inject,
@@ -5,32 +6,28 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import type { Cache } from 'cache-manager';
 import { InternalAccountService } from '../../internal/account/account.service.js';
-import type { JwtTokens, RefreshJwtInput, SignInInput } from './auth.schemas.js';
-
-type JwtPayload = {
-  userId: string;
-  login: string;
-};
+import type {
+  RefreshTokenInput,
+  SignInInput,
+  TokenPairResponse,
+} from './auth.schemas.js';
 
 @Injectable()
 export class AuthService {
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly accountServiceInternal: InternalAccountService,
-    private readonly jwtService: JwtService,
-    private readonly config: ConfigService,
+    private readonly tokenService: TokenService,
   ) {}
 
-  async login(params: SignInInput): Promise<JwtTokens> {
+  async login(params: SignInInput): Promise<TokenPairResponse> {
     const isPasswordCorrect =
       await this.accountServiceInternal.verification(params);
 
     if (!isPasswordCorrect) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException('Invalid login or password');
     }
 
     let userId = await this.cacheManager.get<string>(params.login);
@@ -49,69 +46,14 @@ export class AuthService {
       await this.cacheManager.set(params.login, userId);
     }
 
-    return this.generateTokens({
-      login: params.login,
-      userId,
-    });
+    return this.tokenService.issue(userId, { method: 'password' });
   }
 
-  async refreshToken(params: RefreshJwtInput): Promise<JwtTokens> {
-    let jwtPayload: JwtPayload;
-    const algorithm =
-      this.config.getOrThrow<NonNullable<JwtSignOptions['algorithm']>>(
-        'JWT_ALG',
-      );
-
-    try {
-      jwtPayload = this.jwtService.verify<JwtPayload>(params.refresh, {
-        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
-        algorithms: [algorithm],
-      });
-    } catch {
-      throw new UnauthorizedException();
-    }
-
-    const { items: users } = await this.accountServiceInternal.GetUsersByFilter({
-      userIds: [jwtPayload.userId],
-    });
-
-    if (!users.length) {
-      throw new NotFoundException('User not found');
-    }
-
-    return this.generateTokens({
-      login: users[0].login,
-      userId: users[0].userId,
-    });
+  refreshToken(params: RefreshTokenInput): Promise<TokenPairResponse> {
+    return this.tokenService.refresh(params.refreshToken);
   }
 
-  private generateTokens(payload: JwtPayload): JwtTokens {
-    const algorithm =
-      this.config.getOrThrow<NonNullable<JwtSignOptions['algorithm']>>(
-        'JWT_ALG',
-      );
-
-    const access = this.jwtService.sign(payload, {
-      secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
-      algorithm,
-      expiresIn:
-        this.config.getOrThrow<NonNullable<JwtSignOptions['expiresIn']>>(
-          'JWT_ACCESS_EXP',
-        ),
-    });
-
-    const refresh = this.jwtService.sign(payload, {
-      secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      algorithm,
-      expiresIn:
-        this.config.getOrThrow<NonNullable<JwtSignOptions['expiresIn']>>(
-          'JWT_REFRESH_EXP',
-        ),
-    });
-
-    return {
-      access,
-      refresh,
-    };
+  async logout(params: RefreshTokenInput): Promise<void> {
+    await this.tokenService.revoke(params.refreshToken);
   }
 }

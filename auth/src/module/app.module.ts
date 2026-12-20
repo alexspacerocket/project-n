@@ -1,4 +1,5 @@
 import { createKeyv } from '@keyv/redis';
+import { AuthenticationModule, type Duration } from '@nestjs/authentication';
 import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -21,6 +22,19 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     // Loads .env variables, validates them at startup, and exposes ConfigService globally
     ConfigModule.forRoot({ isGlobal: true, validationSchema: authEnvSchema }),
+    AuthenticationModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        accessToken: {
+          key: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+          ttl: config.getOrThrow<Duration>('JWT_ACCESS_EXP'),
+        },
+        refreshToken: {
+          ttl: config.getOrThrow<Duration>('JWT_REFRESH_EXP'),
+        },
+      }),
+    }),
     CacheModule.registerAsync({
       isGlobal: true,
       inject: [ConfigService],
@@ -39,4 +53,4 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
   ],
 })
-export class AppModule { }
+export class AppModule {}

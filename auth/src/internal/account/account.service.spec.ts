@@ -6,6 +6,7 @@ import type { GetUsersResponse } from './account.types.js';
 
 describe('InternalAccountService', () => {
   const accountUrl = 'http://localhost:9000/api/account';
+  const apiKey = 'dev-internal-api-key-at-least-32-bytes-long!';
   let service: InternalAccountService;
   let getMock: ReturnType<typeof vi.fn>;
   let postMock: ReturnType<typeof vi.fn>;
@@ -14,7 +15,9 @@ describe('InternalAccountService', () => {
   beforeEach(async () => {
     getMock = vi.fn();
     postMock = vi.fn();
-    getOrThrowMock = vi.fn().mockReturnValue(accountUrl);
+    getOrThrowMock = vi.fn((key: string) =>
+      key === 'ACCOUNT_URL' ? accountUrl : apiKey,
+    );
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -33,18 +36,19 @@ describe('InternalAccountService', () => {
     service = moduleRef.get(InternalAccountService);
   });
 
-  it('calls POST /user/verification with credentials in body and returns response data', async () => {
+  it('calls POST /user/verification with credentials in body and internal API key header', async () => {
     const params = { login: 'petr_sidorov', password: 'secretPassword123' };
     postMock.mockResolvedValue({ data: true });
 
     const result = await service.verification(params);
 
-    expect(getOrThrowMock).toHaveBeenCalledWith('ACCOUNT_URL');
-    expect(postMock).toHaveBeenCalledWith(`${accountUrl}/user/verification`, params);
+    expect(postMock).toHaveBeenCalledWith(`${accountUrl}/user/verification`, params, {
+      headers: { 'x-internal-api-key': apiKey },
+    });
     expect(result).toBe(true);
   });
 
-  it('calls /user with filter params and returns response data', async () => {
+  it('calls GET /user with filter params and internal API key header', async () => {
     const params = { login: 'petr_sidorov' };
     const responseData: GetUsersResponse = {
       items: [
@@ -63,8 +67,10 @@ describe('InternalAccountService', () => {
 
     const result = await service.GetUsersByFilter(params);
 
-    expect(getOrThrowMock).toHaveBeenCalledWith('ACCOUNT_URL');
-    expect(getMock).toHaveBeenCalledWith(`${accountUrl}/user`, { params });
+    expect(getMock).toHaveBeenCalledWith(`${accountUrl}/user`, {
+      params,
+      headers: { 'x-internal-api-key': apiKey },
+    });
     expect(result).toEqual(responseData);
   });
 });

@@ -1,3 +1,5 @@
+import { AuthenticationContext } from '@nestjs/authentication';
+import { AuthorizationService } from '@nestjs/authorization';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   BalanceChangedStatus,
@@ -9,6 +11,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@project-n/shared';
+import { TransactionPolicy } from '../security/transaction.policy.js';
 import { TransactionRepository } from './transaction.repository.js';
 import {
   type CreateTransactionInput,
@@ -22,9 +25,14 @@ export class TransactionService {
   constructor(
     private readonly transactionRepository: TransactionRepository,
     private readonly kafkaService: KafkaService,
+    private readonly authContext: AuthenticationContext,
+    private readonly authorization: AuthorizationService,
   ) {}
 
   async create(params: CreateTransactionInput): Promise<void> {
+    const principal = this.authContext.requireUser();
+    await this.authorization.authorize(TransactionPolicy, 'createFor', principal, params.userId);
+
     const { userId, amount, transactionType, recipient } = params;
 
     if (transactionType === TransactionType.TRANSFER) {
@@ -153,20 +161,26 @@ export class TransactionService {
   }
 
   async getTransaction(id: string): Promise<TransactionResponse> {
+    const principal = this.authContext.requireUser();
     const transaction = await this.transactionRepository.findById(id);
     if (!transaction) {
       throw new NotFoundException('Transaction not found');
     }
 
+    await this.authorization.authorize(TransactionPolicy, 'readOwn', principal, transaction);
     return toTransactionResponse(transaction);
   }
 
   async getTransactions(
     params: GetTransactionsFilterInput,
   ): Promise<{ items: TransactionResponse[]; total: number }> {
+    const principal = this.authContext.requireUser();
+    const scopedUserIds =
+      principal.kind === 'user' ? [principal.userId] : toStringArray(params.userIds);
+
     const { items, total } = await this.transactionRepository.findAndCount({
       ids: toStringArray(params.ids),
-      userIds: toStringArray(params.userIds),
+      userIds: scopedUserIds,
       amounts: toStringArray(params.amounts),
       type: params.type,
       status: params.status,

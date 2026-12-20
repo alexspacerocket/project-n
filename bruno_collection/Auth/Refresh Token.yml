@@ -13,7 +13,7 @@ http:
     type: json
     data: |-
       {
-        "refresh": "{{refreshToken}}"
+        "refreshToken": "{{refreshToken}}"
       }
   auth: inherit
 
@@ -24,4 +24,4 @@ settings:
   maxRedirects: 5
   forwardAuthorizationHeader: false
 
-docs: Exchange a valid refresh JWT for a new access/refresh JWT pair
+docs: Exchange a single-use rotating refresh token for a new access/refresh pair (reuse revokes the whole family)

@@ -1,4 +1,4 @@
-import * as crypto from 'node:crypto';
+import { PasswordHasher } from '@nestjs/authentication';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   BadRequestException,
@@ -15,7 +15,6 @@ import {
   KafkaService,
   toStringArray,
 } from '@project-n/shared';
-import * as argon from 'argon2';
 import type { Cache } from 'cache-manager';
 import { UserRepository } from './user.repository.js';
 import {
@@ -34,11 +33,11 @@ export class UserService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly userRepository: UserRepository,
     private readonly kafkaService: KafkaService,
+    private readonly passwordHasher: PasswordHasher,
   ) {}
 
   async create(user: CreateUserInput): Promise<void> {
-    const salt = crypto.randomBytes(32);
-    const hash = await argon.hash(user.password, { salt });
+    const hash = await this.passwordHasher.hash(user.password);
 
     await this.userRepository.createUser({
       phone: user.phone,
@@ -46,7 +45,7 @@ export class UserService {
       firstName: user.firstName,
       lastName: user.lastName,
       passwordHash: hash,
-      passwordSalt: salt.toString('hex'),
+      passwordSalt: '',
     });
   }
 
@@ -102,11 +101,9 @@ export class UserService {
 
   async verification({ login, password }: SignInInput): Promise<boolean> {
     const user = await this.userRepository.findByLogin(login);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    return argon.verify(user.passwordHash, password);
+    // Always run verify() (dummy hash when user is null) to avoid login-enumeration timing leaks.
+    const valid = await this.passwordHasher.verify(password, user?.passwordHash);
+    return Boolean(valid && user);
   }
 
   async findAll(filter: GetUsersFilterInput): Promise<{

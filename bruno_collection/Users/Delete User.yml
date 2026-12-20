@@ -6,6 +6,9 @@ info:
 http:
   method: DELETE
   url: '{{baseUrl}}/user/{{userId}}'
+  headers:
+    - name: Authorization
+      value: 'Bearer {{accessToken}}'
   auth: inherit
 
 settings:

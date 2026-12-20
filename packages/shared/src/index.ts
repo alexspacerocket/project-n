@@ -1,3 +1,4 @@
+export * from './auth.js';
 export * from './environment.js';
 export * from './events/transaction.events.js';
 export * from './kafka/kafka.config.js';

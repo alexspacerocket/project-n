@@ -20,6 +20,8 @@ export const accountEnvSchema = z.object({
   KAFKA_CLIENT_ID: z.string().min(1),
   KAFKA_CONSUMER_GROUP_ID: z.string().min(1),
   KAFKA_CLIENT_BROKERS: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  INTERNAL_API_KEY: z.string().min(32),
 });
 
 export type AccountEnv = z.infer<typeof accountEnvSchema>;

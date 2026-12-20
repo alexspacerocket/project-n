@@ -31,6 +31,7 @@ async function bootstrap() {
   const configSwagger = new DocumentBuilder()
     .setTitle(`${serviceName} microservice`)
     .setDescription('API Documentation')
+    .addBearerAuth()
     .addServer(`http://${host}:${port}${prefix}`)
     .build();
 

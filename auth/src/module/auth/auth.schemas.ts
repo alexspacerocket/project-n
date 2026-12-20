@@ -6,12 +6,13 @@ export const signInSchema = z.object({
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
-export const refreshJwtSchema = z.object({
-  refresh: z.string().min(1),
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().min(1),
 });
-export type RefreshJwtInput = z.infer<typeof refreshJwtSchema>;
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 
-export type JwtTokens = {
-  access: string;
-  refresh: string;
+export type TokenPairResponse = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
 };

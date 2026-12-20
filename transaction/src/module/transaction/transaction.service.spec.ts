@@ -1,6 +1,9 @@
+import { AuthenticationContext } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  type AuthPrincipal,
   BalanceChangedStatus,
   EventNameEnum,
   KafkaService,
@@ -8,12 +11,15 @@ import {
   TransactionType,
 } from '@project-n/shared';
 import type { TransactionRecord } from '../database/schema.js';
+import { TransactionPolicy } from '../security/transaction.policy.js';
 import { TransactionRepository } from './transaction.repository.js';
 import { TransactionService } from './transaction.service.js';
 
+const caller: AuthPrincipal = { kind: 'user', userId: 'sender-1' };
+
 const makeTx = (overrides: Partial<TransactionRecord> = {}): TransactionRecord => ({
   id: 'tx-1',
-  userId: 'user-1',
+  userId: 'sender-1',
   amount: 1000n,
   type: TransactionType.DEPOSIT,
   status: TransactionStatus.IN_PROGRESS,
@@ -44,8 +50,14 @@ describe('TransactionService', () => {
     produceMock = vi.fn().mockResolvedValue(undefined);
 
     const moduleRef = await Test.createTestingModule({
+      imports: [AuthorizationModule.forRoot()],
       providers: [
         TransactionService,
+        TransactionPolicy,
+        {
+          provide: AuthenticationContext,
+          useValue: { requireUser: () => caller },
+        },
         {
           provide: TransactionRepository,
           useValue: {
@@ -73,20 +85,20 @@ describe('TransactionService', () => {
     createTransactionMock.mockResolvedValue(makeTx({ id: 'tx-1' }));
 
     await service.create({
-      userId: 'user-1',
+      userId: 'sender-1',
       amount: '1000',
       transactionType: TransactionType.DEPOSIT,
     });
 
     expect(createTransactionMock).toHaveBeenCalledWith({
-      userId: 'user-1',
+      userId: 'sender-1',
       amount: 1000n,
       type: TransactionType.DEPOSIT,
     });
     expect(produceMock).toHaveBeenCalledWith({
       eventName: EventNameEnum.TransactionSaved,
       data: {
-        userId: 'user-1',
+        userId: 'sender-1',
         amount: '1000',
         transactionId: 'tx-1',
         transactionType: TransactionType.DEPOSIT,
@@ -94,10 +106,23 @@ describe('TransactionService', () => {
     });
   });
 
+  it('denies creating a transaction for another user', async () => {
+    await expect(
+      service.create({
+        userId: 'other-user',
+        amount: '1000',
+        transactionType: TransactionType.DEPOSIT,
+      }),
+    ).rejects.toMatchObject({ reason: 'forbidden', ability: 'createFor' });
+
+    expect(createTransactionMock).not.toHaveBeenCalled();
+    expect(produceMock).not.toHaveBeenCalled();
+  });
+
   it('throws BadRequestException when creating TRANSFER without recipient', async () => {
     await expect(
       service.create({
-        userId: 'user-1',
+        userId: 'sender-1',
         amount: '500',
         transactionType: TransactionType.TRANSFER,
       }),
@@ -284,8 +309,8 @@ describe('TransactionService', () => {
     });
   });
 
-  it('returns TransactionResponse with string amount when found', async () => {
-    const record = makeTx({ amount: 1234n });
+  it('returns TransactionResponse when caller owns the transaction', async () => {
+    const record = makeTx({ amount: 1234n, userId: 'sender-1' });
     findByIdMock.mockResolvedValue(record);
 
     const result = await service.getTransaction('tx-1');
@@ -302,21 +327,30 @@ describe('TransactionService', () => {
     });
   });
 
+  it('denies reading another user transaction', async () => {
+    findByIdMock.mockResolvedValue(makeTx({ userId: 'other-user' }));
+
+    await expect(service.getTransaction('tx-1')).rejects.toMatchObject({
+      reason: 'forbidden',
+      ability: 'readOwn',
+    });
+  });
+
   it('throws NotFoundException when transaction does not exist', async () => {
     findByIdMock.mockResolvedValue(null);
 
     await expect(service.getTransaction('missing')).rejects.toThrow(NotFoundException);
   });
 
-  it('normalizes single query filter values and maps bigint amounts to strings', async () => {
-    const record = makeTx({ amount: 1000n });
+  it('scopes getTransactions strictly to caller userId', async () => {
+    const record = makeTx({ amount: 1000n, userId: 'sender-1' });
     findAndCountMock.mockResolvedValue({ items: [record], total: 1 });
 
-    const result = await service.getTransactions({ userIds: 'user-1' });
+    const result = await service.getTransactions({ userIds: 'other-user' });
 
     expect(findAndCountMock).toHaveBeenCalledWith({
       ids: undefined,
-      userIds: ['user-1'],
+      userIds: ['sender-1'],
       amounts: undefined,
       type: undefined,
       status: undefined,

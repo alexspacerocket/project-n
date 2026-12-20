@@ -6,6 +6,9 @@ info:
 http:
   method: GET
   url: '{{baseUrl}}/user?take=20&skip=0'
+  headers:
+    - name: X-Internal-Api-Key
+      value: '{{internalApiKey}}'
   params:
     - name: take
       value: '20'
