@@ -12,9 +12,9 @@ import {
   type EventBalanceChangedData,
   EventNameEnum,
   type EventTransactionSavedData,
-  KafkaService,
   toStringArray,
 } from '@project-n/shared';
+import { KafkaService } from '@project-n/shared/kafka';
 import type { Cache } from 'cache-manager';
 import { UserRepository } from './user.repository.js';
 import {

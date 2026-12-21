@@ -3,7 +3,7 @@ import { AuthorizationModule } from '@nestjs/authorization';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
-import { KafkaModule } from '@project-n/shared';
+import { KafkaModule } from '@project-n/shared/kafka';
 import { transactionEnvSchema } from '../config/app.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';

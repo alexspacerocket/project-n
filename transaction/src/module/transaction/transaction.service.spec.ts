@@ -6,10 +6,10 @@ import {
   type AuthPrincipal,
   BalanceChangedStatus,
   EventNameEnum,
-  KafkaService,
   TransactionStatus,
   TransactionType,
 } from '@project-n/shared';
+import { KafkaService } from '@project-n/shared/kafka';
 import type { TransactionRecord } from '../database/schema.js';
 import { TransactionPolicy } from '../security/transaction.policy.js';
 import { TransactionRepository } from './transaction.repository.js';

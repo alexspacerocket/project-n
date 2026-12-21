@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { KafkaModule } from '@project-n/shared';
+import { KafkaModule } from '@project-n/shared/kafka';
 import { DatabaseModule } from '../database/database.module.js';
 import { InternalApiKeyAuth } from '../security/internal-api-key.auth.js';
 import { JwtBearerAuth } from '../security/jwt-bearer.auth.js';

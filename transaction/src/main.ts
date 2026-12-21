@@ -4,11 +4,8 @@ import { NestFactory } from '@nestjs/core';
 import type { MicroserviceOptions } from '@nestjs/microservices';
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import {
-  configureHttpServerTimeouts,
-  createAppLogger,
-  kafkaOptionsFactory,
-} from '@project-n/shared';
+import { configureHttpServerTimeouts, createAppLogger } from '@project-n/shared';
+import { kafkaOptionsFactory } from '@project-n/shared/kafka';
 import { AppModule, ObserveInstrument } from './module/app.module.js';
 
 async function bootstrap() {

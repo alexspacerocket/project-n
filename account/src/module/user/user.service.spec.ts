@@ -2,12 +2,8 @@ import { PasswordHasher } from '@nestjs/authentication';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import {
-  BalanceChangedStatus,
-  EventNameEnum,
-  KafkaService,
-  TransactionType,
-} from '@project-n/shared';
+import { BalanceChangedStatus, EventNameEnum, TransactionType } from '@project-n/shared';
+import { KafkaService } from '@project-n/shared/kafka';
 import type { UserRecord } from '../database/schema.js';
 import { UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
