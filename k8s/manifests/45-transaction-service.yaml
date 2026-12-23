@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: transaction
+  namespace: project-n
+  labels:
+    app: transaction
+spec:
+  type: ClusterIP
+  selector:
+    app: transaction
+  ports:
+    - name: http
+      port: 9002
+      targetPort: http

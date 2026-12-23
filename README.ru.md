@@ -111,6 +111,18 @@ docker compose -f local_env/docker-compose.yaml logs -f
 docker compose -f local_env/docker-compose.yaml down
 ```
 
+## Запуск в Docker Compose и Kubernetes
+
+- **Весь стек в Docker Compose**: корневой [`docker-compose.yaml`](docker-compose.yaml) собирает и запускает `account`, `auth`, `transaction`, PostgreSQL, Valkey и Kafka.
+- **Kubernetes**: манифесты (`Namespace`, `ConfigMap`, `Secret`, `PVC`, `Job` миграций Drizzle, `Deployment`/`Service`, `HPA`, `PDB`, `Ingress`) и инструкция по запуску в `k3d` находятся в [`k8s/README.md`](k8s/README.md).
+
+  ```bash
+  pnpm run docker:build
+  pnpm run k8s:validate
+  pnpm run k8s:apply
+  pnpm run k8s:status
+  ```
+
 ## Коллекция запросов и подробности
 
 - Для ручной проверки эндпоинтов используйте коллекцию Bruno в папке [`bruno_collection/`](bruno_collection/) (Auth, Users, Transactions и пробы Health).

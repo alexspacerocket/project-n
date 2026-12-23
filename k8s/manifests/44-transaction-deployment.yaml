@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transaction
+  namespace: project-n
+  labels:
+    app: transaction
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: transaction
+  template:
+    metadata:
+      labels:
+        app: transaction
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        - name: wait-for-deps
+          image: project-n/transaction:local
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - -e
+            - |
+              const net = require('node:net');
+              const targets = [['postgres', 5432], ['kafka', 9092]];
+              const check = ([host, port]) => new Promise((resolve) => {
+                const s = net.connect({ host, port });
+                s.setTimeout(2000);
+                s.once('connect', () => { s.destroy(); resolve(true); });
+                s.once('timeout', () => { s.destroy(); resolve(false); });
+                s.once('error', () => { s.destroy(); resolve(false); });
+              });
+              (async () => {
+                for (;;) {
+                  const ok = await Promise.all(targets.map(check));
+                  if (ok.every(Boolean)) process.exit(0);
+                  await new Promise((r) => setTimeout(r, 2000));
+                }
+              })();
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: transaction
+          image: project-n/transaction:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9002
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: SERVICE_NAME
+              value: "transaction"
+            - name: HTTP_HOST
+              value: "transaction"
+            - name: HTTP_PORT
+              value: "9002"
+            - name: HTTP_PREFIX
+              value: "/api/transaction"
+            - name: DB_DATABASE
+              value: "transaction-db"
+            - name: KAFKA_CLIENT_ID
+              value: "transaction"
+            - name: KAFKA_CONSUMER_GROUP_ID
+              value: "transaction-consumer"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: JWT_ACCESS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: JWT_ACCESS_SECRET
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

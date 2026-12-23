@@ -111,6 +111,18 @@ docker compose -f local_env/docker-compose.yaml logs -f
 docker compose -f local_env/docker-compose.yaml down
 ```
 
+## Docker Compose & Kubernetes
+
+- **Full stack in Docker Compose**: the root [`docker-compose.yaml`](docker-compose.yaml) builds and runs `account`, `auth`, `transaction`, PostgreSQL, Valkey, and Kafka.
+- **Kubernetes**: manifests (`Namespace`, `ConfigMap`, `Secret`, `PVC`, Drizzle migration `Job`s, `Deployment`/`Service`, `HPA`, `PDB`, `Ingress`) and a `k3d` quick-start guide live in [`k8s/README.md`](k8s/README.md).
+
+  ```bash
+  pnpm run docker:build
+  pnpm run k8s:validate
+  pnpm run k8s:apply
+  pnpm run k8s:status
+  ```
+
 ## API Collection & More Details
 
 - Use the Bruno collection in [`bruno_collection/`](bruno_collection/) (includes Auth, Users, Transactions, and Health probes).

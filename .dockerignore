@@ -17,6 +17,7 @@
 *.log
 docker/volumes
 local_env
+k8s
 bruno_collection
 README*.md
 AGENTS.md

@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: account
+  namespace: project-n
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: account
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: auth
+  namespace: project-n
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: auth
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: transaction
+  namespace: project-n
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: transaction

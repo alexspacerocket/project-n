@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: project-n
+data:
+  NODE_ENV: "production"
+  HTTP_VERSION: "1"
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_LOGGING: "false"
+  REDIS_HOST: "valkey"
+  REDIS_PORT: "6379"
+  KAFKA_CLIENT_BROKERS: "kafka:9092"
+  ACCOUNT_URL: "http://account:9000/api/account"
+  JWT_ACCESS_EXP: "15m"
+  JWT_REFRESH_EXP: "7d"
+  THROTTLE_TTL_MS: "60000"
+  THROTTLE_LIMIT: "100"

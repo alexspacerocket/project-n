@@ -7,6 +7,11 @@
     "build": "pnpm run build:shared && pnpm --filter account --filter auth --filter transaction run build",
     "lint": "pnpm --filter account --filter auth --filter transaction run lint",
     "test": "pnpm --filter account --filter auth --filter transaction run test",
-    "db:migrate": "pnpm --filter account --filter transaction run db:migrate"
+    "db:migrate": "pnpm --filter account --filter transaction run db:migrate",
+    "docker:build": "docker build -f account/Dockerfile -t project-n/account:local . && docker build -f auth/Dockerfile -t project-n/auth:local . && docker build -f transaction/Dockerfile -t project-n/transaction:local .",
+    "k8s:validate": "kubectl kustomize k8s >/dev/null && kubectl apply --dry-run=client -k k8s",
+    "k8s:apply": "kubectl apply -k k8s",
+    "k8s:delete": "kubectl delete -k k8s",
+    "k8s:status": "kubectl get all,ingress,pvc,hpa,pdb -n project-n"
   }
 }

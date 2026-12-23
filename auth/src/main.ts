@@ -10,7 +10,7 @@ async function bootstrap() {
   // With an explicit adapter, NestFactory options MUST be the third argument
   const app = await NestFactory.create<NestNodeApplication>(
     AppModule,
-    new NodeAdapter({ trustProxy: 'loopback' }),
+    new NodeAdapter({ trustProxy: 'loopback, linklocal, uniquelocal' }),
     {
       instrument: ObserveInstrument,
       logger: createAppLogger(),

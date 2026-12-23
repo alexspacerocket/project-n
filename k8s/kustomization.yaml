@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: project-n
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: project-n
+    includeSelectors: false
+resources:
+  - manifests/00-namespace.yaml
+  - manifests/01-configmap.yaml
+  - manifests/02-secret.yaml
+  - manifests/03-postgres-init-configmap.yaml
+  - manifests/10-postgres-pvc.yaml
+  - manifests/11-postgres-deployment.yaml
+  - manifests/12-postgres-service.yaml
+  - manifests/13-valkey-pvc.yaml
+  - manifests/14-valkey-deployment.yaml
+  - manifests/15-valkey-service.yaml
+  - manifests/16-redis-commander-deployment.yaml
+  - manifests/17-redis-commander-service.yaml
+  - manifests/18-kafka-pvc.yaml
+  - manifests/19-kafka-deployment.yaml
+  - manifests/20-kafka-service.yaml
+  - manifests/21-kafka-ui-deployment.yaml
+  - manifests/22-kafka-ui-service.yaml
+  - manifests/30-account-migration-job.yaml
+  - manifests/31-transaction-migration-job.yaml
+  - manifests/40-account-deployment.yaml
+  - manifests/41-account-service.yaml
+  - manifests/42-auth-deployment.yaml
+  - manifests/43-auth-service.yaml
+  - manifests/44-transaction-deployment.yaml
+  - manifests/45-transaction-service.yaml
+  - manifests/50-hpa.yaml
+  - manifests/51-pdb.yaml
+  - manifests/60-ingress.yaml

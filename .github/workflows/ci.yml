@@ -51,3 +51,15 @@ jobs:
 
       - name: Build
         run: pnpm --filter ${{ matrix.service }} run build
+
+  kubernetes:
+    name: kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Kubernetes manifests
+        run: |
+          kubectl kustomize k8s >/dev/null
+          kubectl apply --dry-run=client --validate=false -k k8s

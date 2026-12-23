@@ -35,6 +35,7 @@ COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
 COPY --from=prod-deps /app/account/package.json ./account/package.json
 COPY --from=prod-deps /app/account/node_modules ./account/node_modules
 COPY --from=builder /app/account/dist ./account/dist
+COPY --from=builder /app/account/drizzle ./account/drizzle
 
 USER node
 WORKDIR /app/account
